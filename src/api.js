@@ -459,6 +459,10 @@ export const paymentApi = {
     return res.blob();
   },
   initializePaymentForStudent: (body) => apiClient.post('payment/admin/initialize', body),
+  /** Bank transfer (Yusr): current state of a payment's transfer, in the modal's shape. */
+  transferStatus: (paymentId) => apiClient.get(`payment/${paymentId}/transfer-status`),
+  /** Close a transfer that needs review: { outcome: 'accepted' | 'refunded', note }. */
+  resolveReview: (paymentId, body) => apiClient.post(`payment/${paymentId}/resolve-review`, body),
   verifyPayment: (paymentId, reference) => {
     const body = {};
     if (paymentId) body.paymentId = paymentId;

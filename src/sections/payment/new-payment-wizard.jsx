@@ -35,6 +35,7 @@ import { formatProgrammeLabel } from 'src/utils/format-programme';
 import { FeeApi, paymentApi, programApi, classLevelApi } from 'src/api';
 
 import Iconify from 'src/components/iconify';
+import BankTransferDialog from 'src/components/bank-transfer-dialog';
 
 // ----------------------------------------------------------------------
 
@@ -46,7 +47,9 @@ const SEMESTER_OPTIONS = [
   { value: 'Second Semester', label: 'Second Semester' },
 ];
 
-const IMPLEMENTED_GATEWAYS = new Set(['Paystack']);
+// Yusr (bank transfer) is reached through fees that allow Paystack: the school's
+// PAYMENT_PROVIDER decides which one actually takes the money.
+const IMPLEMENTED_GATEWAYS = new Set(['Paystack', 'Yusr']);
 
 const refId = (x) => {
   if (x == null) return '';
@@ -109,6 +112,8 @@ export default function NewPaymentWizard() {
   const { enqueueSnackbar } = useSnackbar();
 
   const [activeStep, setActiveStep] = useState(0);
+  // Bank transfer (Yusr) tenants answer with the account to pay into instead of a checkout URL.
+  const [transfer, setTransfer] = useState(null); // { initialView, label }
   const [feeId, setFeeId] = useState('');
   const [studentId, setStudentId] = useState('');
   const [gateway, setGateway] = useState('Paystack');
@@ -212,6 +217,11 @@ export default function NewPaymentWizard() {
   const { mutate: initializePayment, isPending: isInitializing } = useMutation({
     mutationFn: (body) => paymentApi.initializePaymentForStudent(body),
     onSuccess: (result) => {
+      if (result?.mode === 'bank_transfer') {
+        queryClient.invalidateQueries({ queryKey: ['payments'] });
+        setTransfer({ initialView: result, label: [selectedStudent?.regNumber, selectedFee?.name].filter(Boolean).join(' · ') });
+        return;
+      }
       const url = result?.authorizationUrl;
       if (url) {
         window.open(url, '_blank', 'noopener,noreferrer');
@@ -580,6 +590,21 @@ export default function NewPaymentWizard() {
           </Stack>
         </Card>
       </Stack>
+      {transfer && (
+        <BankTransferDialog
+          storageKey={`staff:${transfer.initialView.paymentId}`}
+          title="Bank transfer"
+          label={transfer.label}
+          initialView={transfer.initialView}
+          issue={() => paymentApi.initializePaymentForStudent({ studentId, feeId, gateway })}
+          status={(view) => paymentApi.transferStatus(view?.paymentId || transfer.initialView.paymentId)}
+          onPaid={() => queryClient.invalidateQueries({ queryKey: ['payments'] })}
+          onClose={() => {
+            setTransfer(null);
+            navigate('/payment');
+          }}
+        />
+      )}
     </Container>
   );
 }

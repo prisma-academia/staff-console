@@ -40,12 +40,24 @@ import {
 
 // ----------------------------------------------------------------------
 
-const STATUS_OPTIONS = ['Completed', 'Pending', 'Failed', 'Abandoned', 'Overdue'].map((value) => ({ value, label: value }));
+const STATUS_OPTIONS = [
+  { value: 'Completed', label: 'Completed' },
+  { value: 'Pending', label: 'Pending' },
+  { value: 'Underpaid', label: 'Underpaid' },
+  { value: 'LatePayment', label: 'Late payment' },
+  { value: 'Failed', label: 'Failed' },
+  { value: 'Abandoned', label: 'Abandoned' },
+  { value: 'Overdue', label: 'Overdue' },
+];
 
-const GATEWAY_OPTIONS = ['Paystack', 'Flutterwave', 'Paypal', 'Stripe'].map((value) => ({ value, label: value }));
+const GATEWAY_OPTIONS = ['Paystack', 'Yusr', 'Flutterwave', 'Paypal', 'Stripe'].map((value) => ({ value, label: value }));
+
+// Bank transfers (Yusr) that did not match the fee wait for the bursary.
+const REVIEW_OPTIONS = [{ value: 'true', label: 'Needs review' }];
 
 const FILTER_KEYS = [
   'status',
+  'needsReview',
   'fee',
   'startDate',
   'endDate',
@@ -62,7 +74,9 @@ const FILTER_KEYS = [
 ];
 
 const getStatusColor = (status) =>
-  ({ completed: 'success', pending: 'warning', failed: 'error', overdue: 'error' })[String(status || '').toLowerCase()] ||
+  ({ completed: 'success', pending: 'warning', underpaid: 'warning', latepayment: 'warning', failed: 'error', overdue: 'error' })[
+    String(status || '').toLowerCase()
+  ] ||
   'default';
 
 const getStudentName = (payment) => {
@@ -179,6 +193,7 @@ export default function PaymentPage() {
 
   const allFields = [
     { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
+    { key: 'needsReview', label: 'Review', type: 'select', options: REVIEW_OPTIONS },
     { key: 'fee', label: 'Fee', type: 'select', options: feeOptions },
     { key: 'startDate', label: 'From', type: 'date' },
     { key: 'endDate', label: 'To', type: 'date' },
@@ -309,6 +324,7 @@ export default function PaymentPage() {
           useFlexGap
         >
           {quickSelect('status', 'Status', STATUS_OPTIONS)}
+          {quickSelect('needsReview', 'Review', REVIEW_OPTIONS, 150)}
           {quickSelect('fee', 'Fee', feeOptions, 220)}
           {dateField('startDate', 'From')}
           {dateField('endDate', 'To')}

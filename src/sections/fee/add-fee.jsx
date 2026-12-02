@@ -57,6 +57,7 @@ const SEMESTER_OPTIONS = [
 
 const GATEWAY_OPTIONS = [
   { name: 'Paystack', _id: 'Paystack' },
+  { name: 'Yusr (bank transfer)', _id: 'Yusr' },
   { name: 'Flutterwave', _id: 'Flutterwave' },
   { name: 'Paypal', _id: 'Paypal' },
   { name: 'Stripe', _id: 'Stripe' },
@@ -145,7 +146,7 @@ const AddFee = ({ open, setOpen }) => {
     feeType: Yup.string().required('Fee type is required'),
     status: Yup.string(),
     semester: Yup.string().oneOf(['First Semester', 'Second Semester'], 'Invalid semester'),
-    gateway: Yup.array().of(Yup.string().oneOf(['Paystack', 'Flutterwave', 'Paypal', 'Stripe'], 'Invalid gateway')),
+    gateway: Yup.array().of(Yup.string().oneOf(['Paystack', 'Yusr', 'Flutterwave', 'Paypal', 'Stripe'], 'Invalid gateway')),
     students: Yup.array().of(Yup.string()),
     users: Yup.array().of(Yup.string()),
   });

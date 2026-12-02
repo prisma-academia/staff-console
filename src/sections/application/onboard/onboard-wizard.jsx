@@ -25,10 +25,13 @@ import {
   onboardApplicant,
   getApplicationById,
   resendApplicantInvite,
+  applicationBankTransfer,
+  applicationPaymentStatus,
   sendApplicationPaymentLink,
 } from 'src/api/adminApplicationApi';
 
 import Iconify from 'src/components/iconify';
+import BankTransferDialog from 'src/components/bank-transfer-dialog';
 
 import { STEPS, toPayload, REVIEW_STEP, STEP_SCHEMAS, PAYMENT_STEP, INITIAL_VALUES } from './constants';
 import { ReviewStep, BioDataStep, ResultsStep, ApplicantStep, ExaminationsStep } from './onboard-steps';
@@ -43,6 +46,8 @@ export default function OnboardWizard() {
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [activeStep, setActiveStep] = useState(0);
+  // Bank-transfer schools: the account details dialog for the application fee.
+  const [showTransfer, setShowTransfer] = useState(false);
   const [created, setCreated] = useState(null); // { application, authorizationUrl, amount, inviteSent, paymentError }
 
   const { data: programmesResult, isLoading: programmesLoading } = useQuery({
@@ -105,7 +110,13 @@ export default function OnboardWizard() {
   const sendLink = useMutation({
     mutationFn: () => sendApplicationPaymentLink(applicationId),
     onSuccess: (result) => {
-      setCreated((c) => ({ ...c, authorizationUrl: result.data.authorizationUrl, paymentError: undefined }));
+      setCreated((c) => ({
+        ...c,
+        authorizationUrl: result.data.authorizationUrl,
+        payUrl: result.data.payUrl,
+        paymentMode: result.data.paymentMode || c.paymentMode,
+        paymentError: undefined,
+      }));
       enqueueSnackbar(result.message, { variant: result.data?.emailFailed ? 'warning' : 'success' });
     },
     onError: (err) => enqueueSnackbar(err?.message || 'Could not create a payment link', { variant: 'error' }),
@@ -165,7 +176,7 @@ export default function OnboardWizard() {
 
         <Alert severity={created.inviteSent ? 'success' : 'warning'}>
           {created.inviteSent
-            ? `An email was sent to ${application.email} with a link to set a password${created.authorizationUrl ? ' and pay' : ''}.`
+            ? `An email was sent to ${application.email} with a link to set a password${created.authorizationUrl || created.payUrl ? ' and pay' : ''}.`
             : 'The invite email could not be sent. Resend it, or share the payment link directly.'}
         </Alert>
 
@@ -179,6 +190,21 @@ export default function OnboardWizard() {
             {created.paymentError && (
               <Alert severity="error">Payment could not be started: {created.paymentError}. Use &quot;Email payment link&quot; to retry.</Alert>
             )}
+            {created.paymentMode === 'bank_transfer' ? (
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <Button variant="contained" startIcon={<Iconify icon="eva:credit-card-fill" />} onClick={() => setShowTransfer(true)}>
+                Show account details
+              </Button>
+              <LoadingButton
+                variant="outlined"
+                loading={sendLink.isPending}
+                startIcon={<Iconify icon="eva:email-outline" />}
+                onClick={() => sendLink.mutate()}
+              >
+                Email payment link
+              </LoadingButton>
+            </Stack>
+            ) : (
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <Button
                 variant="contained"
@@ -200,9 +226,21 @@ export default function OnboardWizard() {
                 Email payment link
               </LoadingButton>
             </Stack>
+            )}
             <Typography variant="caption" color="text.secondary">
-              This page updates automatically once Paystack confirms the payment.
+              This page updates automatically once the payment is confirmed.
             </Typography>
+            {showTransfer && (
+              <BankTransferDialog
+                storageKey={`staff:application:${application._id}`}
+                title="Application fee by bank transfer"
+                label={`Application ${application.number} · ${application.firstName} ${application.lastName}`}
+                issue={() => applicationBankTransfer(application._id)}
+                status={() => applicationPaymentStatus(application._id)}
+                onPaid={() => queryClient.invalidateQueries({ queryKey: ['application', application._id] })}
+                onClose={() => setShowTransfer(false)}
+              />
+            )}
           </>
         )}
 

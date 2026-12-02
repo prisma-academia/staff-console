@@ -25,11 +25,13 @@ import {
   getApplicationReceiptPdf,
   validateApplicationPayment,
   sendApplicationPaymentLink,
+  resolveApplicationPaymentReview,
 } from 'src/api/adminApplicationApi';
 
 import Iconify from 'src/components/iconify';
 import Can from 'src/components/permission/can';
 import { usePdfPreview } from 'src/components/pdf-viewer';
+import PaymentReviewPanel from 'src/components/payment-review-panel';
 
 // ----------------------------------------------------------------------
 
@@ -263,6 +265,20 @@ export default function ApplicationDetailPage() {
               )}
             </Stack>
           </Box>
+
+          <PaymentReviewPanel
+            review={application.payment?.review}
+            expectedKobo={application.payment?.transfer?.amountKobo}
+            onResolve={async (body) => {
+              try {
+                await resolveApplicationPaymentReview(id, body);
+                queryClient.invalidateQueries({ queryKey: ['application', id] });
+                enqueueSnackbar('Review closed', { variant: 'success' });
+              } catch (err) {
+                enqueueSnackbar(err?.message || 'Could not close the review', { variant: 'error' });
+              }
+            }}
+          />
 
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 'bold' }}>

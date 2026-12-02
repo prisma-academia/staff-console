@@ -198,6 +198,16 @@ export const onboardApplicant = async (body) => staffPost('onboard', body);
 /** Start (or restart) the application-fee checkout and email the link to the applicant. */
 export const sendApplicationPaymentLink = async (id) => staffPost(`onboard/${id}/send-payment-link`);
 
+// --- Bank transfer (Yusr): these return the modal's view (result.data) ---
+
+/** Show (or issue) the application-fee account for an application. */
+export const applicationBankTransfer = async (id) => (await adminPost(`application/${id}/bank-transfer`)).data;
+export const applicationPaymentStatus = async (id) => (await adminGet(`application/${id}/payment-status`)).data;
+export const resolveApplicationPaymentReview = async (id, body) =>
+  adminPost(`application/${id}/resolve-payment-review`, body);
+export const resolveAdmissionPaymentReview = async (id, body) =>
+  adminPost(`admission/${id}/resolve-payment-review`, body);
+
 /** Re-send the "set your password" invite for a staff-onboarded applicant. */
 export const resendApplicantInvite = async (id) => staffPost(`onboard/${id}/resend-invite`);
 

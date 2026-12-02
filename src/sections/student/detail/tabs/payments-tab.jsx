@@ -39,6 +39,7 @@ import { FeeApi, paymentApi, StudentApi } from 'src/api';
 
 import Iconify from 'src/components/iconify';
 import ExportMenu from 'src/components/export/export-menu';
+import BankTransferDialog from 'src/components/bank-transfer-dialog';
 
 const statusColors = {
   active: 'success',
@@ -138,6 +139,8 @@ export default function PaymentsTab({ student }) {
   const { enqueueSnackbar } = useSnackbar();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [selectedFeeId, setSelectedFeeId] = useState('');
+  // Bank transfer (Yusr) tenants answer with the account to pay into instead of a checkout URL.
+  const [transfer, setTransfer] = useState(null); // { initialView, label }
   // null until the user picks one: follows the header's active session ('' there means all).
   const [feeSession, setFeeSession] = useState(null);
 
@@ -178,6 +181,14 @@ export default function PaymentsTab({ student }) {
   const { mutate: initializePayment, isPending: isInitializing } = useMutation({
     mutationFn: (body) => paymentApi.initializePaymentForStudent(body),
     onSuccess: (data) => {
+      if (data?.mode === 'bank_transfer') {
+        const fee = unpaidFees.find((f) => String(f._id) === String(selectedFeeId));
+        setCreateModalOpen(false);
+        queryClient.invalidateQueries({ queryKey: ['payments'] });
+        setTransfer({ initialView: data, label: [student?.regNumber, fee?.name].filter(Boolean).join(' · '), feeId: selectedFeeId });
+        setSelectedFeeId('');
+        return;
+      }
       const url = data?.authorizationUrl;
       if (url) {
         setCreateModalOpen(false);
@@ -543,6 +554,22 @@ export default function PaymentsTab({ student }) {
           </LoadingButton>
         </DialogActions>
       </Dialog>
+      {transfer && (
+        <BankTransferDialog
+          storageKey={`staff:${transfer.initialView.paymentId}`}
+          title="Bank transfer"
+          label={transfer.label}
+          initialView={transfer.initialView}
+          issue={() => paymentApi.initializePaymentForStudent({ studentId: student._id, feeId: transfer.feeId, gateway: 'Paystack' })}
+          status={(view) => paymentApi.transferStatus(view?.paymentId || transfer.initialView.paymentId)}
+          onPaid={() => {
+            queryClient.invalidateQueries({ queryKey: ['payments'] });
+            queryClient.invalidateQueries({ queryKey: ['student', student?._id] });
+            queryClient.invalidateQueries({ queryKey: ['student-fees', student?._id] });
+          }}
+          onClose={() => setTransfer(null)}
+        />
+      )}
     </Card>
   );
 }

@@ -29,6 +29,7 @@ import { paymentApi } from 'src/api';
 import Label from 'src/components/label';
 import Iconify from 'src/components/iconify';
 import { usePdfPreview } from 'src/components/pdf-viewer';
+import PaymentReviewPanel from 'src/components/payment-review-panel';
 
 import { formatDate as formatDay } from 'src/sections/fee/fee-format';
 
@@ -37,7 +38,7 @@ import { formatDate as formatDay } from 'src/sections/fee/fee-format';
 const getStatusColor = (status) => {
   const normalized = String(status || '').toLowerCase();
   if (normalized === 'failed') return 'error';
-  if (normalized === 'pending') return 'warning';
+  if (normalized === 'pending' || normalized === 'underpaid' || normalized === 'latepayment') return 'warning';
   if (normalized === 'completed') return 'success';
   if (normalized === 'overdue') return 'error';
   return 'default';
@@ -344,6 +345,20 @@ export default function PaymentDetailPage() {
             </Button>
           </Stack>
         </Stack>
+
+        <PaymentReviewPanel
+          review={payment.review}
+          expectedKobo={Math.round(Number(payment.amount || 0) * 100)}
+          onResolve={async (body) => {
+            try {
+              await paymentApi.resolveReview(payment._id, body);
+              refreshPayment();
+              enqueueSnackbar(body.outcome === 'accepted' ? 'Review closed' : 'Marked as refunded', { variant: 'success' });
+            } catch (err) {
+              enqueueSnackbar(err?.message || 'Could not close the review', { variant: 'error' });
+            }
+          }}
+        />
 
         {gatewayCheck && (
           <GatewayCheckPanel
