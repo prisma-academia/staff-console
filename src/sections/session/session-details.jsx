@@ -148,6 +148,14 @@ const SessionDetails = ({ open, setOpen, session }) => {
                   </Grid>
                   <Grid item xs={12} sm={6}>
                     <Typography variant="body2" color="text.secondary">
+                      Resit deadline
+                    </Typography>
+                    <Typography variant="body1">
+                      {details?.resitDeadline ? formatDate(details.resitDeadline) : 'None'}
+                    </Typography>
+                  </Grid>
+                  <Grid item xs={12} sm={6}>
+                    <Typography variant="body2" color="text.secondary">
                       Created by
                     </Typography>
                     <Typography variant="body1">{formatCreatedBy()}</Typography>

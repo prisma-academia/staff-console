@@ -21,6 +21,8 @@ import {
 
 import { ResultApi } from 'src/api';
 
+import { formatDate } from 'src/sections/fee/fee-format';
+
 const REASON_ORDER = ['failed_resit', 'missed_resit', 'malpractice', 'absent', 'other'];
 
 const REASON_HELP = {
@@ -39,6 +41,7 @@ function reasonBlocker(reason, result) {
   if (reason === 'missed_resit') {
     if (result?.isResit) return 'A resit score is recorded';
     if (!result || result.isPass || result.status !== 'published') return 'Only for a published failed course';
+    if (result.resitDeadline && !result.resitClosed) return `The student can still take it until ${formatDate(result.resitDeadline)}`;
   }
   return null;
 }

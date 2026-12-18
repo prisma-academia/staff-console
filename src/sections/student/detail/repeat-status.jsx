@@ -9,6 +9,7 @@ import { usePermissions } from 'src/utils/permissions';
 import { RepeatApi } from 'src/api';
 import { PERMISSIONS } from 'src/permissions/constants';
 
+import { owedText, timesText } from 'src/sections/result/result-markers';
 import { RepeatDialog, UndoRepeatDialog } from 'src/sections/result/repeat-dialogs';
 
 /**
@@ -35,13 +36,14 @@ export default function RepeatStatus({ student, repeats }) {
     );
 
   const mustRepeat = standing?.status === 'repeat' && !standing.decision;
+  const owing = standing?.status === 'owing' && !standing.decision;
   const name = [student?.personalInfo?.firstName, student?.personalInfo?.lastName].filter(Boolean).join(' ');
 
   return (
     <>
-      {mustRepeat && (
+      {(mustRepeat || owing) && (
         <Alert
-          severity="error"
+          severity={mustRepeat ? 'error' : 'warning'}
           sx={{ mt: 2 }}
           action={
             canManage && (
@@ -51,10 +53,16 @@ export default function RepeatStatus({ student, repeats }) {
             )
           }
         >
-          <AlertTitle>{standing.label}</AlertTitle>
-          Failed {standing.failedCount} courses in {standing.session.name} (limit {standing.threshold}):{' '}
-          {standing.failedCourses.map((c) => `${c.code} (${c.reasonLabel})`).join(', ')}. The student can&apos;t move up until
-          the repeat is confirmed or waived.
+          <AlertTitle>{mustRepeat ? standing.label : "Can't move up yet"}</AlertTitle>
+          {mustRepeat
+            ? `Failed ${standing.failedCount} courses in ${standing.session.name} (limit ${standing.threshold}): ${owedText(standing)}. `
+            : `Owes from ${standing.session.name} with no resit left: ${owedText(standing)}. `}
+          {mustRepeat && standing.limitReached
+            ? `The student already repeated ${timesText(standing.repeatsUsed)} (limit ${standing.maxRepeats}), so can't repeat again. `
+            : ''}
+          {mustRepeat
+            ? "The student can't move up until this is decided."
+            : 'Allow another resit by changing the fail decision, or let the student move on with a reason.'}
         </Alert>
       )}
 
@@ -77,7 +85,7 @@ export default function RepeatStatus({ student, repeats }) {
               <Typography variant="body2">
                 {confirmed
                   ? `Repeating ${r.classLevel?.name || 'the class'} of ${r.session?.name}: joined ${r.toClassLevel?.name} in ${r.toSession?.name}. The old year does not count.`
-                  : `Reached the repeat limit in ${r.session?.name}, but may move on.`}
+                  : `${r.failedCourses.length < r.threshold ? 'Owed a failed course' : 'Reached the repeat limit'} in ${r.session?.name}, but may move on.`}
               </Typography>
               <Typography variant="caption">
                 Failed: {r.failedCourses.join(', ')}

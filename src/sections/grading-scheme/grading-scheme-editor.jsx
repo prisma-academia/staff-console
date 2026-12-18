@@ -146,20 +146,26 @@ function outcomeExample(rule) {
 }
 
 // The repeat rule of a scheme that has none yet (as the API defaults it)
-const REPEAT_DEFAULTS = { enabled: false, failThreshold: 3, label: 'Repeat the class', message: '' };
+const REPEAT_DEFAULTS = { enabled: false, failThreshold: 3, maxRepeats: '', label: 'Repeat the class', message: '' };
 
 const toRepeatValues = (rule) => ({
   enabled: Boolean(rule?.enabled),
   failThreshold: rule?.failThreshold ?? REPEAT_DEFAULTS.failThreshold,
+  maxRepeats: rule?.maxRepeats ?? REPEAT_DEFAULTS.maxRepeats,
   label: rule?.label || REPEAT_DEFAULTS.label,
   message: rule?.message || '',
 });
 
+const validMaxRepeats = (value) => Number.isInteger(value) && value >= 1 && value <= 10;
+
 function toRepeatPayload(rule) {
   const threshold = num(rule.failThreshold);
+  const maxRepeats = String(rule.maxRepeats ?? '').trim() === '' ? null : Number(rule.maxRepeats);
   return {
     enabled: Boolean(rule.enabled),
     failThreshold: rule.enabled || validThreshold(threshold) ? threshold : REPEAT_DEFAULTS.failThreshold,
+    // Empty = no limit
+    maxRepeats: rule.enabled || validMaxRepeats(maxRepeats) ? maxRepeats : null,
     label: String(rule.label || '').trim(),
     message: String(rule.message || '').trim(),
   };
@@ -173,7 +179,9 @@ function repeatExample(rule) {
   }
   const scored = threshold + 1;
   const counted = `${threshold} ${threshold === 1 ? 'course is' : 'courses are'}`;
-  return `Example: a student scores below the pass mark in ${scored} courses in a session, across both semesters. They resit first. They pass 1 resit, and a teacher decides the other ${counted} failed, each with a reason. That is ${threshold}, so the student must repeat the class. A low score nobody has decided on never counts.`;
+  const max = Number(rule.maxRepeats);
+  const limit = validMaxRepeats(max) ? ` A student who has already repeated ${max === 1 ? 'once' : `${max} times`} can't repeat again.` : '';
+  return `Example: a student scores below the pass mark in ${scored} courses in a session, across both semesters. They resit first. They pass 1 resit, and a teacher decides the other ${counted} failed, each with a reason. That is ${threshold}, so the student must repeat the class. A low score nobody has decided on never counts.${limit}`;
 }
 
 /** Form values -> API payload (numbers as numbers, weights as a list). */
@@ -278,6 +286,17 @@ const validationSchema = Yup.object({
           .min(1, 'From 1 to 50')
           .max(50, 'From 1 to 50')
           .required('Required'),
+    }),
+    maxRepeats: Yup.mixed().when('enabled', {
+      is: true,
+      then: () =>
+        Yup.number()
+          .transform((value, original) => (String(original ?? '').trim() === '' ? null : value))
+          .nullable()
+          .typeError('Enter a whole number')
+          .integer('Enter a whole number')
+          .min(1, 'From 1 to 10, or empty')
+          .max(10, 'From 1 to 10, or empty'),
     }),
     label: Yup.string().max(40, 'At most 40 characters'),
     message: Yup.string().max(500, 'At most 500 characters'),
@@ -757,7 +776,8 @@ export default function GradingSchemeEditor({ open, scheme, onClose, onSaved, on
                         <Typography variant="body2" color="text.secondary">
                           Makes a student redo the whole class after failing too many courses in a session. Only courses a
                           teacher decided are failed count, after the resit. Staff confirm each student before anything
-                          changes.
+                          changes. A student who fails fewer, but still owes a course with no resit left, can&apos;t move
+                          up until staff allow it.
                         </Typography>
                       </Box>
                       <FormControlLabel
@@ -785,6 +805,17 @@ export default function GradingSchemeEditor({ open, scheme, onClose, onSaved, on
                         />
                       </Grid>
                       <Grid item xs={12} sm={6}>
+                        <TextField
+                          fullWidth
+                          type="number"
+                          label="Times a student may repeat"
+                          {...fieldProps('repeatRule.maxRepeats')}
+                          helperText={repeatError('maxRepeats') || 'In the whole programme. Leave empty for no limit'}
+                          disabled={repeatDisabled}
+                          inputProps={{ min: 1, max: 10, step: 1 }}
+                        />
+                      </Grid>
+                      <Grid item xs={12}>
                         <TextField
                           fullWidth
                           label="Label students see"

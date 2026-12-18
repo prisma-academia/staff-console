@@ -64,6 +64,7 @@ const PAYMENT_STATES = {
 const VIEWS = [
   { value: 'ready', label: 'Ready to record' },
   { value: 'waiting', label: 'Waiting for payment' },
+  { value: 'overdue', label: 'Deadline passed, to decide' },
   { value: 'approval', label: 'Waiting for approval' },
   { value: 'recorded', label: 'Resit recorded' },
   { value: 'failed', label: 'Failed, no resit' },
@@ -74,7 +75,9 @@ const viewOf = (row) => {
   if (row.pendingChange) return 'approval';
   if (row.status === 'recorded') return 'recorded';
   if (row.status === 'failed') return 'failed';
-  return row.entitlement?.entitled ? 'ready' : 'waiting';
+  if (row.entitlement?.entitled) return 'ready';
+  // Nobody can register or pay any more, so someone has to decide on the course
+  return row.result.resitClosed ? 'overdue' : 'waiting';
 };
 
 const parseScore = (text) => {
@@ -175,7 +178,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
   }, [sheet, reason]);
 
   const counts = useMemo(() => {
-    const out = { ready: 0, waiting: 0, approval: 0, recorded: 0, failed: 0, all: rows.length };
+    const out = { ready: 0, waiting: 0, overdue: 0, approval: 0, recorded: 0, failed: 0, all: rows.length };
     rows.forEach((row) => {
       out[viewOf(row)] += 1;
     });
@@ -590,6 +593,11 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
                         {row.result.semester}
                         {row.result.classLevel?.name ? ` · ${row.result.classLevel.name}` : ''}
                       </Typography>
+                      {row.status === 'to_record' && row.result.resitDeadline && (
+                        <Typography variant="caption" color={row.result.resitClosed ? 'error.main' : 'text.secondary'} component="div" noWrap>
+                          {row.result.resitClosed ? 'Resits closed' : 'Resit by'} {formatDate(row.result.resitDeadline)}
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell>
                       {row.result.failedBefore ? (

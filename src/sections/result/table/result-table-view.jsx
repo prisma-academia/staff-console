@@ -213,11 +213,16 @@ export default function ResultTableView() {
       (s) =>
         (!term || `${s.regNumber} ${s.name}`.toLowerCase().includes(term)) &&
         (!failedOnly || !outcomeOn || s.outcome?.status === 'fail') &&
-        (!repeatOnly || !repeatSummary || s.repeat?.status === 'repeat' || s.repeat?.decision)
+        (!repeatOnly || !repeatSummary || ['repeat', 'owing'].includes(s.repeat?.status) || s.repeat?.decision)
     );
   }, [students, search, failedOnly, outcomeOn, repeatOnly, repeatSummary]);
   const undecided = useMemo(
     () => students.filter((s) => s.repeat?.status === 'repeat' && !s.repeat.decision),
+    [students]
+  );
+  // Below the limit, but a course has no resit left
+  const owing = useMemo(
+    () => students.filter((s) => s.repeat?.status === 'owing' && !s.repeat.decision),
     [students]
   );
   const provisionalOutcomes = useMemo(
@@ -234,7 +239,7 @@ export default function ResultTableView() {
   let emptyText = 'No students in this class.';
   if (students.length) {
     emptyText = 'No student matches your filters.';
-    if (!search.trim() && repeatOnly && repeatSummary) emptyText = 'No student has reached the repeat limit.';
+    if (!search.trim() && repeatOnly && repeatSummary) emptyText = 'No student has reached the repeat limit or owes a course with no resit left.';
     else if (!search.trim() && failedOnly && outcomeOn) emptyText = 'No student failed this sitting.';
   }
 
@@ -638,16 +643,22 @@ export default function ResultTableView() {
                     </Typography>
                     <Chip size="small" color={repeatSummary.repeat ? 'error' : 'default'} label={`${repeatSummary.repeat} to decide`} />
                     {repeatSummary.confirmed > 0 && <Chip size="small" variant="outlined" color="error" label={`${repeatSummary.confirmed} repeating`} />}
-                    {repeatSummary.waived > 0 && <Chip size="small" variant="outlined" color="info" label={`${repeatSummary.waived} waived`} />}
+                    {repeatSummary.waived > 0 && <Chip size="small" variant="outlined" color="info" label={`${repeatSummary.waived} may move on`} />}
+                    {owing.length > 0 && <Chip size="small" variant="outlined" color="warning" label={`${owing.length} can't move up`} />}
                     {repeatSummary.open > 0 && <Chip size="small" variant="outlined" label={`${repeatSummary.open} still open`} />}
                     <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 240 }}>
                       {scheme?.repeatRule?.enabled
-                        ? `${scheme.repeatRule.failThreshold} or more courses finally failed in the session, both semesters. Courses still to resit, publish or sit are not counted yet.`
+                        ? `${scheme.repeatRule.failThreshold} or more courses finally failed in the session, both semesters. Courses still to resit, publish or sit are not counted yet. Below that, a student who owes a course with no resit left can't move up.`
                         : 'The repeat rule is off for this programme now; earlier decisions still stand.'}
                     </Typography>
                     {permissions.repeat && undecided.length > 0 && (
                       <Button size="small" variant="contained" color="error" onClick={() => setRepeating(undecided)}>
                         Decide on {undecided.length}
+                      </Button>
+                    )}
+                    {permissions.repeat && owing.length > 0 && (
+                      <Button size="small" variant="outlined" color="warning" onClick={() => setRepeating(owing)}>
+                        Review {owing.length} who can&apos;t move up
                       </Button>
                     )}
                   </Stack>
@@ -778,7 +789,7 @@ export default function ResultTableView() {
                 {repeatSummary && (
                   <FormControlLabel
                     control={<Switch size="small" color="error" checked={repeatOnly} onChange={(e) => setRepeatOnly(e.target.checked)} />}
-                    label="Repeat only"
+                    label="Held back only"
                   />
                 )}
                 <FormControlLabel control={<Switch size="small" checked={showBreakdown} onChange={(e) => setShowBreakdown(e.target.checked)} />} label="Show assessment scores" />
@@ -879,7 +890,7 @@ export default function ResultTableView() {
                           )}
                           <RepeatChip
                             repeat={student.repeat}
-                            onClick={permissions.repeat && student.repeat?.status === 'repeat' && !student.repeat.decision ? () => setRepeating([student]) : undefined}
+                            onClick={permissions.repeat && ['repeat', 'owing'].includes(student.repeat?.status) && !student.repeat.decision ? () => setRepeating([student]) : undefined}
                             sx={{ ml: 0.75 }}
                           />
                         </TableCell>

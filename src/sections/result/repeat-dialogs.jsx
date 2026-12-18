@@ -23,11 +23,15 @@ import {
 
 import { RepeatApi } from 'src/api';
 
+import { owedText, timesText } from './result-markers';
+
 const errorText = (err, fallback) => err?.data?.message || err?.message || fallback;
 
 /**
  * Decides on students who reached the repeat limit: repeat the class (in which session, with
- * which class), or move on anyway with a reason. `students`: [{ studentId, regNumber, name, repeat }].
+ * which class), or move on anyway with a reason. Students below the limit who owe a course with
+ * no resit left, or who used up their repeats, can only be let through.
+ * `students`: [{ studentId, regNumber, name, repeat }].
  */
 export function RepeatDialog({ open, students, classLevelId, sessionId, sessionName, onClose, onDone }) {
   const [decision, setDecision] = useState('repeat');
@@ -38,20 +42,25 @@ export function RepeatDialog({ open, students, classLevelId, sessionId, sessionN
   const [error, setError] = useState('');
   const [outcome, setOutcome] = useState(null);
 
+  const anyOwing = students.some((s) => s.repeat.status === 'owing');
+  const mayRepeat = !anyOwing && students.some((s) => !s.repeat.limitReached);
+
   const targets = useQuery({
     queryKey: ['repeat-targets', classLevelId, sessionId],
     queryFn: () => RepeatApi.getTargets({ classLevelId, sessionId }),
-    enabled: open && Boolean(classLevelId && sessionId),
+    enabled: open && mayRepeat && Boolean(classLevelId && sessionId),
   });
   const sessions = targets.data?.sessions || [];
   const classLevels = targets.data?.classLevels || [];
 
   useEffect(() => {
     if (!open) return;
-    setDecision('repeat');
+    setDecision(mayRepeat ? 'repeat' : 'waive');
     setNote('');
     setError('');
     setOutcome(null);
+    // Only when the dialog opens: a refetch must not undo what was picked
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   useEffect(() => {
     if (!open || !targets.data) return;
@@ -82,10 +91,12 @@ export function RepeatDialog({ open, students, classLevelId, sessionId, sessionN
   };
 
   const failed = (outcome?.rows || []).filter((r) => !r.ok);
+  let title = students.length === 1 ? 'Repeat the class?' : `${students.length} students reached the repeat limit`;
+  if (anyOwing) title = students.length === 1 ? 'Let the student move on?' : `${students.length} students owe a failed course`;
 
   return (
     <Dialog open={open} onClose={() => !busy && onClose()} maxWidth="sm" fullWidth>
-      <DialogTitle>{students.length === 1 ? 'Repeat the class?' : `${students.length} students reached the repeat limit`}</DialogTitle>
+      <DialogTitle>{title}</DialogTitle>
       <DialogContent dividers>
         {outcome ? (
           <Stack spacing={1.5}>
@@ -114,17 +125,33 @@ export function RepeatDialog({ open, students, classLevelId, sessionId, sessionN
                     {s.name} · {s.regNumber}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {s.repeat.failedCount} failed courses in {sessionName || 'the session'} ({s.repeat.threshold} or more repeats the class):{' '}
-                    {s.repeat.failedCourses.map((c) => `${c.code} (${c.reasonLabel})`).join(', ')}
+                    {s.repeat.status === 'owing'
+                      ? `Owes from ${sessionName || 'the session'} with no resit left: `
+                      : `${s.repeat.failedCount} failed courses in ${sessionName || 'the session'} (${s.repeat.threshold} or more repeats the class): `}
+                    {owedText(s.repeat)}
                   </Typography>
+                  {s.repeat.limitReached && s.repeat.status === 'repeat' && (
+                    <Typography variant="caption" color="error.main" component="div">
+                      Already repeated {timesText(s.repeat.repeatsUsed)} (limit {s.repeat.maxRepeats}), so can&apos;t repeat again
+                    </Typography>
+                  )}
                 </Box>
               ))}
             </Box>
 
-            <RadioGroup value={decision} onChange={(e) => setDecision(e.target.value)}>
-              <FormControlLabel value="repeat" control={<Radio size="small" />} label="Repeat the whole class" />
-              <FormControlLabel value="waive" control={<Radio size="small" />} label="Let them move on anyway" />
-            </RadioGroup>
+            {mayRepeat && (
+              <RadioGroup value={decision} onChange={(e) => setDecision(e.target.value)}>
+                <FormControlLabel value="repeat" control={<Radio size="small" />} label="Repeat the whole class" />
+                <FormControlLabel value="waive" control={<Radio size="small" />} label="Let them move on anyway" />
+              </RadioGroup>
+            )}
+            {anyOwing && (
+              <Alert severity="info">
+                They failed fewer courses than repeating the class needs, so they stay in this class until the course is
+                settled. To give another chance instead, change the course&apos;s fail decision to “resit allowed”. Letting
+                them move on does not pass the course.
+              </Alert>
+            )}
 
             {repeating && targets.isLoading && <LinearProgress />}
             {repeating && targets.isError && <Alert severity="error">{errorText(targets.error, 'Could not load the sessions')}</Alert>}
@@ -231,7 +258,7 @@ export function UndoRepeatDialog({ open, regNumber, decision, onClose, onDone })
           <Typography variant="body2">
             {decision?.status === 'confirmed'
               ? 'The student goes back to their earlier class and the old year counts again. Resit registrations that were cancelled stay cancelled.'
-              : 'The student will need a new decision before they can move up.'}
+              : "The student can't move up again until the courses they owe are settled or you decide again."}
           </Typography>
           <TextField
             label="Why is it undone?"

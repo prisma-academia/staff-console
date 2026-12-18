@@ -12,6 +12,7 @@ import { PERMISSIONS } from 'src/permissions/constants';
 
 import Iconify from 'src/components/iconify';
 
+import { formatDate } from 'src/sections/fee/fee-format';
 import { formatPrice } from 'src/sections/course/resit/resit-format';
 import RegisterResitDialog from 'src/sections/course/resit/register-resit-dialog';
 
@@ -32,6 +33,7 @@ export function resitDueState(course) {
   if (course.price === null || course.price === undefined) {
     return { label: 'No resit fee', color: 'default', ready: true };
   }
+  if (course.closed) return { label: 'Resit deadline passed', color: 'error', ready: false };
   return { label: `Not registered · ${formatPrice(course.price)}`, color: 'error', ready: false };
 }
 
@@ -103,6 +105,7 @@ export default function ResitsDue({ student, outstanding }) {
                     {' '}
                     · {course.course?.name} · failed {course.score} {course.grade} in{' '}
                     {course.session?.name} {course.semester}
+                    {course.deadline && ` · resit by ${formatDate(course.deadline)}`}
                   </Typography>
                 </Box>
                 <Chip size="small" label={state.label} color={state.color} variant="outlined" />

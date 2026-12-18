@@ -36,7 +36,7 @@ import { PERMISSIONS } from 'src/permissions/constants';
 
 import Label from 'src/components/label';
 
-import { formatCurrency } from 'src/sections/fee/fee-format';
+import { formatDate, formatCurrency } from 'src/sections/fee/fee-format';
 
 import { resitState, formatPrice } from './resit-format';
 
@@ -239,8 +239,8 @@ export default function RegisterResitDialog({ open, onClose, onRegistered, initi
                       </Typography>
                     )}
                     {!state && !blocked && (
-                      <Typography variant="caption" color="success.main">
-                        Can register
+                      <Typography variant="caption" color={course.closed ? 'warning.dark' : 'success.main'}>
+                        {course.closed ? `Closed ${formatDate(course.deadline)}; only you can register it` : 'Can register'}
                       </Typography>
                     )}
                   </TableCell>
@@ -315,6 +315,17 @@ export default function RegisterResitDialog({ open, onClose, onRegistered, initi
               )}
 
               {renderCourses()}
+
+              {pickedCourses.some((course) => course.closed) && (
+                <Alert severity="warning">
+                  The resit deadline has passed for{' '}
+                  {pickedCourses
+                    .filter((course) => course.closed)
+                    .map((course) => course.course?.code)
+                    .join(', ')}
+                  . Registering gives this student extra time.
+                </Alert>
+              )}
 
               {picked.length > 0 && (
                 <Box>

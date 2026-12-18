@@ -21,6 +21,16 @@ export const CHANGE_KINDS = {
 export const decisionText = (decision) =>
   decision ? `${decision.label} · ${decision.resitAllowed ? 'resit allowed' : 'no resit'}` : '';
 
+/** "once", "2 times". */
+export const timesText = (n) => (n === 1 ? 'once' : `${n} times`);
+
+/** The courses that hold a student back, each with why: finally failed, or undecided after the resit deadline. */
+export const owedText = (repeat) =>
+  [
+    ...(repeat?.failedCourses || []).map((c) => `${c.code} (${c.reasonLabel})`),
+    ...(repeat?.openCourses || []).filter((c) => c.why === 'undecided').map((c) => `${c.code} (resit deadline passed, no decision yet)`),
+  ].join(', ');
+
 /** Where a student stands on repeating the class, or null when there is nothing to show. */
 export function repeatView(repeat) {
   if (!repeat) return null;
@@ -29,15 +39,20 @@ export function repeatView(repeat) {
     return { label: 'Repeating', color: 'error', variant: 'filled', tip: `Repeats the class${to ? ` in ${to}` : ''}; this year does not count` };
   }
   if (repeat.decision) {
-    return { label: 'Repeat waived', color: 'info', variant: 'outlined', tip: repeat.decision.note || 'May move on' };
+    return { label: 'May move on', color: 'info', variant: 'outlined', tip: repeat.decision.note || 'Allowed to move on' };
   }
   if (repeat.status === 'repeat') {
     return {
       label: 'Must repeat',
       color: 'error',
       variant: 'outlined',
-      tip: `Failed ${repeat.failedCount} courses (limit ${repeat.threshold}): ${repeat.failedCourses.map((c) => `${c.code} (${c.reasonLabel})`).join(', ')}`,
+      tip: `Failed ${repeat.failedCount} courses (limit ${repeat.threshold}): ${owedText(repeat)}${
+        repeat.limitReached ? `. Already repeated ${timesText(repeat.repeatsUsed)}, so can't repeat again` : ''
+      }`,
     };
+  }
+  if (repeat.status === 'owing') {
+    return { label: "Can't move up", color: 'warning', variant: 'outlined', tip: `Owes with no resit left: ${owedText(repeat)}` };
   }
   return null;
 }
