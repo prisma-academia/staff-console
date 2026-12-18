@@ -46,6 +46,7 @@ const CoursePage = lazy(() => import('src/pages/course'));
 const ClassLevelPage = lazy(() => import('src/pages/classlevel'));
 const SessionPage = lazy(() => import('src/pages/session'));
 const GradingSchemePage = lazy(() => import('src/pages/grading-scheme'));
+const GradingSchemeEditPage = lazy(() => import('src/pages/grading-scheme-edit'));
 const FeePage = lazy(() => import('src/pages/fee'));
 const FeeDetailPage = lazy(() => import('src/pages/fee-detail'));
 const MailPage = lazy(() => import('src/pages/mail'));
@@ -338,6 +339,22 @@ export default function Router() {
           element: (
             <PrivateRoute>
               <GradingSchemePage />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'grading-scheme/new',
+          element: (
+            <PrivateRoute>
+              <GradingSchemeEditPage />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'grading-scheme/:id',
+          element: (
+            <PrivateRoute>
+              <GradingSchemeEditPage />
             </PrivateRoute>
           ),
         },
