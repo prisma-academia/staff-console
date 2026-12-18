@@ -474,7 +474,7 @@ export default function AssessmentHubView() {
           </TableContainer>
           {session && (
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 2, py: 1.5 }}>
-              Score progress and results are for {session.name || session.code}. Assessment setups apply to every session.
+              Score progress, results and assessment setups are for {session.name || session.code}.
             </Typography>
           )}
         </Card>
@@ -483,6 +483,7 @@ export default function AssessmentHubView() {
       <AssessmentSetupDrawer
         open={Boolean(setupCourse)}
         course={setupCourse}
+        session={session ? { _id: session._id, name: session.name || session.code } : null}
         readOnly={!canEditSetup}
         onClose={() => setSetupCourse(null)}
         onSaved={() => overviewQuery.refetch()}

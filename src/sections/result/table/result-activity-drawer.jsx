@@ -27,6 +27,8 @@ import { PERMISSIONS } from 'src/permissions/constants';
 
 import Iconify from 'src/components/iconify';
 
+import { CHANGE_KINDS } from '../result-markers';
+
 const PAGE_SIZE = 20;
 
 const FILTERS = [
@@ -39,6 +41,9 @@ const FILTERS = [
   { value: 'publish', label: 'Published' },
   { value: 'reopen', label: 'Reopened' },
   { value: 'revise', label: 'Score changes' },
+  { value: 'request', label: 'Changes asked for' },
+  { value: 'fail', label: 'Fail decisions' },
+  { value: 'repeat', label: 'Repeat decisions' },
   { value: 'export', label: 'Exported' },
 ];
 
@@ -46,11 +51,22 @@ const FILTERS = [
 function describe(row) {
   const source = row.metadata?.source;
   if (row.entityType === 'ScoreEntry') return { label: 'Scores saved', color: 'default', icon: 'mdi:table-edit' };
-  // A locked score changed in place: a correction, or the score of a resit
+  if (row.entityType === 'StudentRepeat') {
+    const label = { repeat_confirmed: 'Repeat confirmed', repeat_waived: 'Repeat waived', repeat_undone: 'Repeat undone' }[row.metadata?.action];
+    return { label: label || 'Repeat decision', color: 'error', icon: 'eva:repeat-outline' };
+  }
+  if (row.entityType === 'ResultChange') {
+    const kind = (CHANGE_KINDS[row.metadata?.kind]?.label || 'Change').toLowerCase();
+    if (row.actionType === 'create') return { label: `Asked for approval: ${kind}`, color: 'warning', icon: 'eva:clock-outline' };
+    return row.metadata?.decision === 'rejected'
+      ? { label: `Change rejected: ${kind}`, color: 'error', icon: 'eva:close-circle-outline' }
+      : { label: `Request withdrawn: ${kind}`, color: 'default', icon: 'eva:undo-outline' };
+  }
+  // A locked score changed in place: a correction, a resit score or a fail decision
   if (row.actionType === 'revise') {
-    return row.metadata?.kind === 'resit'
-      ? { label: 'Resit score recorded', color: 'secondary', icon: 'mdi:restore' }
-      : { label: 'Score changed', color: 'info', icon: 'eva:edit-2-outline' };
+    const labels = { correction: 'Score changed', resit: 'Resit score recorded', fail: 'Course failed by decision', clear_fail: 'Fail decision withdrawn' };
+    const { color, icon } = CHANGE_KINDS[row.metadata?.kind] || CHANGE_KINDS.correction;
+    return { label: labels[row.metadata?.kind] || labels.correction, color, icon };
   }
   if (row.actionType === 'bulk_create' && source === 'override') return { label: 'Score overridden', color: 'info', icon: 'eva:edit-2-outline' };
   if (row.actionType === 'bulk_create') return { label: 'Drafts computed', color: 'primary', icon: 'mdi:calculator-variant-outline' };
@@ -87,7 +103,8 @@ function scopeLine(row) {
   const codes = m.courseCodes || [];
   if (codes.length) parts.push(codes.length > 4 ? `${codes.slice(0, 4).join(', ')} +${codes.length - 4}` : codes.join(', '));
   if (m.studentIds?.length) parts.push(`${m.studentIds.length} student${m.studentIds.length === 1 ? '' : 's'} selected`);
-  const held = (m.heldBack?.incomplete || 0) + (m.heldBack?.stale || 0);
+  const held = (m.heldBack?.incomplete || 0) + (m.heldBack?.stale || 0) + (m.heldBack?.needsSecondPerson || 0);
+  if (row.entityType === 'StudentRepeat' && m.regNumber) parts.push(m.regNumber);
   if (held) parts.push(`${held} held back`);
   if (m.approveDrafts) parts.push('drafts approved too');
   if (m.format) parts.push(String(m.format).toUpperCase());

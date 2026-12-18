@@ -5,8 +5,58 @@ import { Box, Chip, Tooltip } from '@mui/material';
 
 import Iconify from 'src/components/iconify';
 
-// Small markers shared by the broadsheet and the student's academic record:
-// the exam outcome of a sitting and the "R" beside a resit score.
+// Small markers shared by the broadsheet and the student's academic record: the exam
+// outcome of a sitting, the "R" beside a resit score and where a student stands on repeating.
+
+/** The kinds of change a locked result can go through. */
+export const CHANGE_KINDS = {
+  correction: { label: 'Correction', color: 'info', icon: 'eva:edit-2-outline' },
+  resit: { label: 'Resit', color: 'secondary', icon: 'mdi:restore' },
+  fail: { label: 'Failed by decision', color: 'error', icon: 'eva:slash-outline' },
+  clear_fail: { label: 'Fail withdrawn', color: 'success', icon: 'eva:undo-outline' },
+  reopen: { label: 'Reopened', color: 'warning', icon: 'eva:unlock-outline' },
+};
+
+/** "Malpractice · no resit" */
+export const decisionText = (decision) =>
+  decision ? `${decision.label} · ${decision.resitAllowed ? 'resit allowed' : 'no resit'}` : '';
+
+/** Where a student stands on repeating the class, or null when there is nothing to show. */
+export function repeatView(repeat) {
+  if (!repeat) return null;
+  if (repeat.decision?.status === 'confirmed') {
+    const to = [repeat.decision.toClassLevel?.name, repeat.decision.toSession?.name].filter(Boolean).join(', ');
+    return { label: 'Repeating', color: 'error', variant: 'filled', tip: `Repeats the class${to ? ` in ${to}` : ''}; this year does not count` };
+  }
+  if (repeat.decision) {
+    return { label: 'Repeat waived', color: 'info', variant: 'outlined', tip: repeat.decision.note || 'May move on' };
+  }
+  if (repeat.status === 'repeat') {
+    return {
+      label: 'Must repeat',
+      color: 'error',
+      variant: 'outlined',
+      tip: `Failed ${repeat.failedCount} courses (limit ${repeat.threshold}): ${repeat.failedCourses.map((c) => `${c.code} (${c.reasonLabel})`).join(', ')}`,
+    };
+  }
+  return null;
+}
+
+export function RepeatChip({ repeat, onClick, sx }) {
+  const view = repeatView(repeat);
+  if (!view) return null;
+  return (
+    <Tooltip title={view.tip}>
+      <Chip size="small" label={view.label} color={view.color} variant={view.variant} onClick={onClick} sx={{ height: 18, ...sx }} />
+    </Tooltip>
+  );
+}
+
+RepeatChip.propTypes = {
+  repeat: PropTypes.object,
+  onClick: PropTypes.func,
+  sx: PropTypes.object,
+};
 
 /** MUI palette key per exam outcome status. */
 export const OUTCOME_COLORS = { pass: 'success', pass_co: 'warning', fail: 'error' };

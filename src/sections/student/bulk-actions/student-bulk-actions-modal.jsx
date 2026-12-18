@@ -276,13 +276,19 @@ export default function StudentBulkActionsModal({ open, setOpen }) {
           variant: 'warning',
         });
       }
+      // Students who must repeat the class stay behind, and stay selected
+      const blocked = data?.blocked || [];
+      blocked.slice(0, 5).forEach((b) => enqueueSnackbar(`Not moved: ${b.message}`, { variant: 'warning', autoHideDuration: 15000 }));
+      if (blocked.length > 5) {
+        enqueueSnackbar(`${blocked.length - 5} more students must repeat the class and did not move`, { variant: 'warning', autoHideDuration: 15000 });
+      }
       queryClient.invalidateQueries({ queryKey: ['students'] });
       if (isMove) {
         queryClient.invalidateQueries({ queryKey: ['student'] });
         queryClient.invalidateQueries({ queryKey: ['student-enrollments'] });
         queryClient.invalidateQueries({ queryKey: ['student-fees'] });
       }
-      setSelectedIds(new Set());
+      setSelectedIds(new Set(blocked.map((b) => b.studentId)));
       setConfirmOpen(false);
       setTypedConfirmation('');
     },

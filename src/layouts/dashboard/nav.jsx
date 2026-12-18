@@ -112,7 +112,7 @@ export default function Nav({ openNav, onCloseNav }) {
       
       {navConfig.map((item) => {
         if (item.children) {
-          const childPermissions = item.children.map((c) => c.permission);
+          const childPermissions = item.children.flatMap((c) => c.anyOf || c.permission);
           return (
             <Can key={item.title} anyOf={childPermissions}>
               <NavGroup
@@ -345,7 +345,7 @@ function NavGroup({ item, openGroup, setOpenGroup, pathname }) {
       <Collapse in={expanded} id={collapseId}>
         <Stack component="nav" spacing={0.5} sx={{ pl: 3, pr: 2, py: 0.5 }}>
           {item.children.map((child) => (
-            <Can key={child.path} do={child.permission}>
+            <Can key={child.path} anyOf={child.anyOf || [child.permission]}>
               <NavItem item={child} />
             </Can>
           ))}

@@ -145,6 +145,37 @@ function outcomeExample(rule) {
   return `${parts.join('; ')}. A course passed at a resit no longer counts as failed.`;
 }
 
+// The repeat rule of a scheme that has none yet (as the API defaults it)
+const REPEAT_DEFAULTS = { enabled: false, failThreshold: 3, label: 'Repeat the class', message: '' };
+
+const toRepeatValues = (rule) => ({
+  enabled: Boolean(rule?.enabled),
+  failThreshold: rule?.failThreshold ?? REPEAT_DEFAULTS.failThreshold,
+  label: rule?.label || REPEAT_DEFAULTS.label,
+  message: rule?.message || '',
+});
+
+function toRepeatPayload(rule) {
+  const threshold = num(rule.failThreshold);
+  return {
+    enabled: Boolean(rule.enabled),
+    failThreshold: rule.enabled || validThreshold(threshold) ? threshold : REPEAT_DEFAULTS.failThreshold,
+    label: String(rule.label || '').trim(),
+    message: String(rule.message || '').trim(),
+  };
+}
+
+/** A worked example of the repeat rule with the number typed in. */
+function repeatExample(rule) {
+  const threshold = Number(rule.failThreshold);
+  if (rule.failThreshold === '' || !validThreshold(threshold)) {
+    return 'Enter how many failed courses make a student repeat (1 to 50).';
+  }
+  const scored = threshold + 1;
+  const counted = `${threshold} ${threshold === 1 ? 'course is' : 'courses are'}`;
+  return `Example: a student scores below the pass mark in ${scored} courses in a session, across both semesters. They resit first. They pass 1 resit, and a teacher decides the other ${counted} failed, each with a reason. That is ${threshold}, so the student must repeat the class. A low score nobody has decided on never counts.`;
+}
+
 /** Form values -> API payload (numbers as numbers, weights as a list). */
 function toPayload(values) {
   return {
@@ -174,6 +205,7 @@ function toPayload(values) {
       .map((type) => ({ type, weight: num(values.weights[type]) || 0 }))
       .filter((w) => w.weight > 0),
     examOutcome: toOutcomePayload(values.examOutcome),
+    repeatRule: toRepeatPayload(values.repeatRule),
     isDefault: Boolean(values.isDefault),
     isActive: Boolean(values.isActive),
   };
@@ -197,6 +229,7 @@ function toFormValues(scheme) {
     weights,
     // Missing on schemes made before the rule existed
     examOutcome: toOutcomeValues(source.examOutcome),
+    repeatRule: toRepeatValues(source.repeatRule),
     isDefault: Boolean(source.isDefault),
     isActive: source.isActive !== false,
   };
@@ -234,6 +267,20 @@ const validationSchema = Yup.object({
       fail: Yup.string().max(40, 'At most 40 characters'),
     }),
     failMessage: Yup.string().max(500, 'At most 500 characters'),
+  }),
+  repeatRule: Yup.object({
+    failThreshold: Yup.mixed().when('enabled', {
+      is: true,
+      then: () =>
+        Yup.number()
+          .typeError('Enter a whole number')
+          .integer('Enter a whole number')
+          .min(1, 'From 1 to 50')
+          .max(50, 'From 1 to 50')
+          .required('Required'),
+    }),
+    label: Yup.string().max(40, 'At most 40 characters'),
+    message: Yup.string().max(500, 'At most 500 characters'),
   }),
 });
 
@@ -346,6 +393,8 @@ export default function GradingSchemeEditor({ open, scheme, onClose, onSaved, on
           const weightTotal = ASSESSMENT_TYPES.reduce((sum, type) => sum + (Number(values.weights[type]) || 0), 0);
           // The exam outcome stays editable on a locked scheme: it never changes a grade
           const outcomeDisabled = !canSave || !values.examOutcome.enabled;
+          const repeatDisabled = !canSave || !values.repeatRule.enabled;
+          const repeatError = (name) => getIn(touched, `repeatRule.${name}`) && getIn(errors, `repeatRule.${name}`);
           const thresholdError =
             getIn(touched, 'examOutcome.failThreshold') && getIn(errors, 'examOutcome.failThreshold');
 
@@ -371,7 +420,7 @@ export default function GradingSchemeEditor({ open, scheme, onClose, onSaved, on
                     >
                       This scheme grades approved or published results, so its bands, classes and rules can no longer change.
                       Duplicate it, edit the copy and assign the copy to the programmes. Name, description, default,
-                      default assessment split and the exam outcome rule can still be edited.
+                      default assessment split, the exam outcome rule and the repeat rule can still be edited.
                     </Alert>
                   )}
                   {serverErrors.length > 0 && (
@@ -696,6 +745,79 @@ export default function GradingSchemeEditor({ open, scheme, onClose, onSaved, on
                         ? outcomeExample(values.examOutcome)
                         : `Off: no outcome is shown. When on: ${outcomeExample(values.examOutcome)}`}
                     </Alert>
+                  </Box>
+
+                  <Divider />
+
+                  {/* Repeating the class */}
+                  <Box>
+                    <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
+                      <Box>
+                        <Typography variant="subtitle1">Repeat the class</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          Makes a student redo the whole class after failing too many courses in a session. Only courses a
+                          teacher decided are failed count, after the resit. Staff confirm each student before anything
+                          changes.
+                        </Typography>
+                      </Box>
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={values.repeatRule.enabled}
+                            onChange={(e) => setFieldValue('repeatRule.enabled', e.target.checked)}
+                            disabled={!canSave}
+                          />
+                        }
+                        label={values.repeatRule.enabled ? 'On' : 'Off'}
+                        sx={{ flexShrink: 0, mr: 0 }}
+                      />
+                    </Stack>
+                    <Grid container spacing={2} sx={{ mt: 0.5 }}>
+                      <Grid item xs={12} sm={6}>
+                        <TextField
+                          fullWidth
+                          type="number"
+                          label="Failed courses that mean repeating"
+                          {...fieldProps('repeatRule.failThreshold')}
+                          helperText={repeatError('failThreshold') || 'This many or more, over both semesters of a session'}
+                          disabled={repeatDisabled}
+                          inputProps={{ min: 1, max: 50, step: 1 }}
+                        />
+                      </Grid>
+                      <Grid item xs={12} sm={6}>
+                        <TextField
+                          fullWidth
+                          label="Label students see"
+                          {...fieldProps('repeatRule.label')}
+                          disabled={repeatDisabled}
+                          inputProps={{ maxLength: 40 }}
+                        />
+                      </Grid>
+                      <Grid item xs={12}>
+                        <TextField
+                          fullWidth
+                          multiline
+                          minRows={2}
+                          label="Message for students who repeat"
+                          {...fieldProps('repeatRule.message')}
+                          helperText={repeatError('message') || `Shown once the repeat is confirmed · ${values.repeatRule.message.length}/500`}
+                          disabled={repeatDisabled}
+                          inputProps={{ maxLength: 500 }}
+                        />
+                      </Grid>
+                    </Grid>
+                    <Alert severity="info" icon={<Iconify icon="eva:bulb-outline" />} sx={{ mt: 2 }}>
+                      {values.repeatRule.enabled ? repeatExample(values.repeatRule) : `Off: nobody is asked to repeat. ${repeatExample(values.repeatRule)}`}
+                    </Alert>
+                    {values.repeatRule.enabled &&
+                      values.examOutcome.enabled &&
+                      Number(values.repeatRule.failThreshold) !== Number(values.examOutcome.failThreshold) && (
+                        <Alert severity="warning" sx={{ mt: 1 }}>
+                          The exam outcome fails at {values.examOutcome.failThreshold} courses and repeating starts at{' '}
+                          {values.repeatRule.failThreshold}. That is allowed, but a student can be marked{' '}
+                          {values.examOutcome.labels.fail || 'Failed'} without repeating, or the other way round.
+                        </Alert>
+                      )}
                   </Box>
 
                   <Divider />

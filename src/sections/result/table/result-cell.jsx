@@ -21,7 +21,7 @@ import { gradeBg, gradeTone, RESULT_STATUS_COLORS } from 'src/utils/grading';
 
 import Iconify from 'src/components/iconify';
 
-import { ResitMarker } from '../result-markers';
+import { ResitMarker, CHANGE_KINDS, decisionText } from '../result-markers';
 
 const changesTip = (count) =>
   `Changed after it was locked — ${count} change${count === 1 ? '' : 's'}`;
@@ -39,6 +39,16 @@ export function cellView(course) {
   };
 }
 
+/** Why a saved result is out of date. */
+function staleText(course) {
+  const saved = `Saved ${course.finalScore} ${course.finalGrade}`;
+  if (course.calculatedScore == null) return `${saved}; its scores have been cleared`;
+  if (course.calculatedScore === course.finalScore && course.calculatedGrade === course.finalGrade) {
+    return `${saved}; the grading scheme or the course units changed since`;
+  }
+  return `${saved}; the scores now give ${course.calculatedScore} ${course.calculatedGrade}`;
+}
+
 /**
  * One course cell of the broadsheet: score, grade and state icons. Click for details.
  * An "R" marks a resit score; the history icon (a result changed after it was locked)
@@ -49,7 +59,9 @@ export function ResultCell({ course, scheme, onOpen, onHistory }) {
   const icons = [];
   if (course.locked) icons.push(['eva:lock-fill', 'text.disabled', `Locked (${course.status})`]);
   if (course.isOverride) icons.push(['eva:edit-2-fill', 'info.main', 'Score set on the broadsheet']);
-  if (course.stale) icons.push(['eva:alert-triangle-fill', 'warning.main', `Saved ${course.finalScore} ${course.finalGrade}; the scores now give ${course.calculatedScore}`]);
+  if (course.failDecision) icons.push(['eva:slash-fill', 'error.main', `Failed by decision: ${decisionText(course.failDecision)}`]);
+  if (course.pendingChange) icons.push(['eva:clock-fill', 'warning.main', 'A change is waiting for approval']);
+  if (course.stale) icons.push(['eva:alert-triangle-fill', 'warning.main', staleText(course)]);
   if (!course.resultId && course.calculatedScore != null) icons.push(['eva:radio-button-off-fill', 'text.disabled', 'Computed from the scores but not saved yet']);
   if (course.setupError) icons.push(['eva:alert-circle-fill', 'error.main', course.setupError]);
   else if (course.calculatedScore != null && !course.complete) icons.push(['eva:info-fill', 'text.disabled', `Missing: ${course.missing.join(', ')}`]);
@@ -115,7 +127,7 @@ ResultCell.propTypes = {
  * Details of one student's course result: override and recompute actions on drafts,
  * change-score and reopen actions on locked results, and the score history.
  */
-export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId, permissions, busy, onClose, onOverride, onUseComputed, onDelete, onReopen, onRevise, onHistory }) {
+export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId, permissions, busy, onClose, onOverride, onUseComputed, onDelete, onReopen, onRevise, onHistory, onFail }) {
   const navigate = useNavigate();
   const [value, setValue] = useState('');
 
@@ -127,6 +139,10 @@ export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId
   const n = Number(value);
   const valid = value !== '' && !Number.isNaN(n) && n >= 0 && n <= 100;
   const canAct = !course.locked;
+  const { failDecision, pendingChange } = course;
+  // A course failed by decision is changed by withdrawing the decision, or by its resit
+  const mayResit = course.isPass === false && (!failDecision || failDecision.resitAllowed);
+  const canRevise = course.locked && onRevise && !pendingChange;
 
   return (
     <Popover
@@ -189,7 +205,25 @@ export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId
       )}
       {course.stale && (
         <Typography variant="caption" color="warning.dark" sx={{ display: 'block', mt: 0.5 }}>
-          The scores changed after this draft was computed.
+          {staleText(course)}.
+          {course.locked ? ' Reopen it and compute again before publishing.' : ''}
+        </Typography>
+      )}
+      {failDecision && (
+        <Alert severity="error" sx={{ mt: 1, py: 0 }}>
+          Failed by decision: {decisionText(failDecision)}
+          {failDecision.note ? ` — ${failDecision.note}` : ''}
+        </Alert>
+      )}
+      {pendingChange && (
+        <Alert severity="warning" sx={{ mt: 1, py: 0 }}>
+          {CHANGE_KINDS[pendingChange.kind]?.label || 'Change'} waiting for approval: {pendingChange.proposed?.score}{' '}
+          {pendingChange.proposed?.grade}
+        </Alert>
+      )}
+      {course.reopened && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+          Reopened after students saw it: if you change it, someone else has to publish it.
         </Typography>
       )}
 
@@ -240,9 +274,9 @@ export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId
         </Stack>
       )}
       {/* Record a resit or correct a locked score in place, and the history of such changes */}
-      {course.resultId && ((course.locked && onRevise) || (onHistory && course.revisionCount > 0)) && (
+      {course.resultId && (canRevise || (onHistory && course.revisionCount > 0)) && (
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
-          {course.locked && onRevise && course.isPass === false && (
+          {canRevise && mayResit && (
             <Button
               size="small"
               variant="contained"
@@ -253,7 +287,7 @@ export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId
               Record resit score
             </Button>
           )}
-          {course.locked && onRevise && (
+          {canRevise && !failDecision && (
             <Button
               size="small"
               variant="outlined"
@@ -271,6 +305,19 @@ export function ResultCellPopover({ anchorEl, student, course, scheme, sessionId
               onClick={() => onHistory(student, course)}
             >
               History ({course.revisionCount})
+            </Button>
+          )}
+        </Stack>
+      )}
+
+      {onFail && !pendingChange && !student.repeated && (
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
+          <Button size="small" color="error" startIcon={<Iconify icon="eva:slash-outline" />} onClick={() => onFail(student, course, false)}>
+            {failDecision ? 'Change the decision' : 'Fail this course'}
+          </Button>
+          {failDecision && (
+            <Button size="small" color="inherit" startIcon={<Iconify icon="eva:undo-outline" />} onClick={() => onFail(student, course, true)}>
+              Withdraw it
             </Button>
           )}
         </Stack>
@@ -300,4 +347,5 @@ ResultCellPopover.propTypes = {
   onReopen: PropTypes.func,
   onRevise: PropTypes.func,
   onHistory: PropTypes.func,
+  onFail: PropTypes.func,
 };

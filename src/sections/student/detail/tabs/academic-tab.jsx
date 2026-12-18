@@ -40,6 +40,7 @@ import { usePdfPreview } from 'src/components/pdf-viewer';
 import { OutcomeChip, ResitMarker } from 'src/sections/result/result-markers';
 
 import ResitsDue from '../resits-due';
+import RepeatStatus from '../repeat-status';
 
 // ----------------------------------------------------------------------
 
@@ -101,6 +102,91 @@ function Stat({ label, value, color }) {
 
 Stat.propTypes = { label: PropTypes.string, value: PropTypes.node, color: PropTypes.string };
 
+/** One sitting of the record: its GPA and outcome, and every course. */
+function Sitting({ sitting, scheme, showOutcome }) {
+  const theme = useTheme();
+  return (
+    <Box sx={{ p: 3 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
+        <Typography variant="subtitle1" fontWeight={600}>
+          {sitting.session?.name} · {sitting.semester}
+          {sitting.classLevel?.name ? ` · ${sitting.classLevel.name}` : ''}
+        </Typography>
+        <Stack direction="row" spacing={1} alignItems="center">
+          {sitting.repeated && (
+            <Tooltip title="The student repeats this year, so it doesn't count in the CGPA or units">
+              <Chip label="Repeated" size="small" color="error" variant="outlined" />
+            </Tooltip>
+          )}
+          {showOutcome && (
+            <OutcomeChip outcome={sitting.outcome} prefix={sitting.outcome.scope === 'session' ? 'Session' : undefined} />
+          )}
+          {sitting.provisional && !sitting.repeated && (
+            <Tooltip title="A course the class sat has no published result for this student yet">
+              <Chip label="Provisional" size="small" color="warning" variant="outlined" />
+            </Tooltip>
+          )}
+          <Chip label={`GPA ${formatGpa(sitting.gpa, scheme)}`} size="small" />
+          {!sitting.repeated && <Chip label={`CGPA ${formatGpa(sitting.cgpa, scheme)}`} size="small" variant="outlined" />}
+        </Stack>
+      </Stack>
+
+      <TableContainer component={Paper} elevation={0} variant="outlined">
+        <Table size="small">
+          <TableHead>
+            <TableRow sx={{ bgcolor: theme.palette.background.neutral }}>
+              <TableCell>Course Code</TableCell>
+              <TableCell>Course Title</TableCell>
+              <TableCell align="center">Units</TableCell>
+              <TableCell align="center">Score</TableCell>
+              <TableCell align="center">Grade</TableCell>
+              <TableCell align="center">Grade Point</TableCell>
+              <TableCell>Remark</TableCell>
+              <TableCell>Status</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {sitting.courses.map((course) => (
+              <TableRow key={course.resultId}>
+                <TableCell>
+                  {course.code}
+                  {course.isCarryOver && (
+                    <Tooltip title={`Earlier retake (attempt ${course.attempt}), recorded before resits replaced carry-overs`}>
+                      <Chip label="Retake" size="small" variant="outlined" sx={{ ml: 0.5, height: 18 }} />
+                    </Tooltip>
+                  )}
+                </TableCell>
+                <TableCell>{course.name}</TableCell>
+                <TableCell align="center">{course.credit}</TableCell>
+                <TableCell align="center">
+                  {course.score}
+                  {course.isResit && (
+                    <Tooltip title="Resit score: it replaced the failed score (the old score is in the result's history)">
+                      <ResitMarker sx={{ ml: 0.5, verticalAlign: 'middle' }} />
+                    </Tooltip>
+                  )}
+                </TableCell>
+                <TableCell align="center">
+                  <Chip label={course.grade} color={gradeTone(course.grade, scheme)} size="small" />
+                </TableCell>
+                <TableCell align="center">{course.gradePoint}</TableCell>
+                <TableCell>
+                  {course.failReason ? `Failed: ${course.failReason}` : course.remark}
+                </TableCell>
+                <TableCell>
+                  <Chip label={course.status} size="small" color={RESULT_STATUS_COLORS[course.status] || 'default'} variant="outlined" />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Box>
+  );
+}
+
+Sitting.propTypes = { sitting: PropTypes.object.isRequired, scheme: PropTypes.object, showOutcome: PropTypes.bool };
+
 export default function AcademicTab({ student }) {
   const theme = useTheme();
   const preview = usePdfPreview();
@@ -120,7 +206,9 @@ export default function AcademicTab({ student }) {
 
   const scheme = summary?.gradingScheme;
   const semesters = useMemo(() => summary?.semesters || [], [summary]);
-  const outstanding = summary?.outstanding || [];
+  const owed = summary?.outstanding || [];
+  const outstanding = owed.filter((c) => c.state !== 'failed');
+  const finallyFailed = owed.filter((c) => c.state === 'failed');
 
   // Each sitting shows its exam outcome; a per-session outcome (the same on every semester
   // of the session) shows once, on the session's last semester.
@@ -134,16 +222,17 @@ export default function AcademicTab({ student }) {
     [semesters]
   );
 
-  // One result slip per class level + semester (the slip endpoint is addressed that way).
+  // One result slip per sitting: a repeated level has one for each session.
   const slipOptions = useMemo(() => {
     const seen = new Map();
     semesters.forEach((sitting) => {
       const classLevelId = sitting.classLevel?.id;
       if (!classLevelId) return;
-      const key = `${classLevelId}|${sitting.semester}`;
+      const key = `${sitting.session?.id}|${classLevelId}|${sitting.semester}`;
       seen.set(key, {
         key,
         classLevelId,
+        sessionId: sitting.session?.id,
         semester: sitting.semester,
         label: [sitting.session?.name, sitting.semester, sitting.classLevel?.name].filter(Boolean).join(' · '),
       });
@@ -183,7 +272,7 @@ export default function AcademicTab({ student }) {
     preview.open({
       title: `Result slip · ${option.label}`,
       filename: `result-${fileSafe(regLabel)}-${fileSafe(option.semester)}`,
-      fetchBlob: () => ResultApi.downloadStudentResultPdf(studentId, option.classLevelId, option.semester),
+      fetchBlob: () => ResultApi.downloadStudentResultPdf(studentId, option.classLevelId, option.semester, option.sessionId),
     });
   };
 
@@ -298,77 +387,44 @@ export default function AcademicTab({ student }) {
               Graded with {scheme.name} ({scheme.maxPoint}-point, pass mark {scheme.passMark}, {scheme.retakePolicy} attempt counts for retakes)
             </Typography>
           )}
+          {summary.provisional && (
+            <Typography variant="caption" color="warning.dark" component="div" sx={{ mt: 0.5 }}>
+              Provisional: some results are not published yet, so there is no class of award.
+            </Typography>
+          )}
+          <RepeatStatus student={student} repeats={summary.repeats} />
           <ResitsDue student={student} outstanding={outstanding} />
+          {finallyFailed.length > 0 && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              Failed with no resit left:{' '}
+              {finallyFailed.map((c) => `${c.code}${c.failReason ? ` (${c.failReason})` : ''}`).join(', ')}
+            </Alert>
+          )}
         </Box>
       )}
 
       {semesters.map((sitting, index) => (
-        <Box key={`${sitting.session?.id}-${sitting.semester}`} sx={{ p: 3 }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
-            <Typography variant="subtitle1" fontWeight={600}>
-              {sitting.session?.name} · {sitting.semester}
-              {sitting.classLevel?.name ? ` · ${sitting.classLevel.name}` : ''}
-            </Typography>
-            <Stack direction="row" spacing={1} alignItems="center">
-              {outcomeShown[index] && (
-                <OutcomeChip
-                  outcome={sitting.outcome}
-                  prefix={sitting.outcome.scope === 'session' ? 'Session' : undefined}
-                />
-              )}
-              <Chip label={`GPA ${formatGpa(sitting.gpa, scheme)}`} size="small" />
-              <Chip label={`CGPA ${formatGpa(sitting.cgpa, scheme)}`} size="small" variant="outlined" />
-            </Stack>
-          </Stack>
+        <Sitting
+          key={`${sitting.session?.id}-${sitting.semester}`}
+          sitting={sitting}
+          scheme={scheme}
+          showOutcome={outcomeShown[index]}
+        />
+      ))}
 
-          <TableContainer component={Paper} elevation={0} variant="outlined">
-            <Table size="small">
-              <TableHead>
-                <TableRow sx={{ bgcolor: theme.palette.background.neutral }}>
-                  <TableCell>Course Code</TableCell>
-                  <TableCell>Course Title</TableCell>
-                  <TableCell align="center">Units</TableCell>
-                  <TableCell align="center">Score</TableCell>
-                  <TableCell align="center">Grade</TableCell>
-                  <TableCell align="center">Grade Point</TableCell>
-                  <TableCell>Remark</TableCell>
-                  <TableCell>Status</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sitting.courses.map((course) => (
-                  <TableRow key={course.resultId}>
-                    <TableCell>
-                      {course.code}
-                      {course.isCarryOver && (
-                        <Tooltip title={`Earlier retake (attempt ${course.attempt}), recorded before resits replaced carry-overs`}>
-                          <Chip label="Retake" size="small" variant="outlined" sx={{ ml: 0.5, height: 18 }} />
-                        </Tooltip>
-                      )}
-                    </TableCell>
-                    <TableCell>{course.name}</TableCell>
-                    <TableCell align="center">{course.credit}</TableCell>
-                    <TableCell align="center">
-                      {course.score}
-                      {course.isResit && (
-                        <Tooltip title="Resit score: it replaced the failed score (the old score is in the result's history)">
-                          <ResitMarker sx={{ ml: 0.5, verticalAlign: 'middle' }} />
-                        </Tooltip>
-                      )}
-                    </TableCell>
-                    <TableCell align="center">
-                      <Chip label={course.grade} color={gradeTone(course.grade, scheme)} size="small" />
-                    </TableCell>
-                    <TableCell align="center">{course.gradePoint}</TableCell>
-                    <TableCell>{course.remark}</TableCell>
-                    <TableCell>
-                      <Chip label={course.status} size="small" color={RESULT_STATUS_COLORS[course.status] || 'default'} variant="outlined" />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+      {(summary?.previousProgrammes || []).map((previous, i) => (
+        <Box key={previous.program?.id || i}>
+          <Divider />
+          <Box sx={{ px: 3, pt: 3 }}>
+            <Typography variant="h6">Earlier programme: {previous.program?.name || 'Unknown'}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              CGPA {formatGpa(previous.cgpa, previous.gradingScheme)} · {previous.creditsEarned} of {previous.totalCredits} units
+              earned. These results don&apos;t count in the current programme.
+            </Typography>
+          </Box>
+          {previous.semesters.map((sitting) => (
+            <Sitting key={`${sitting.session?.id}-${sitting.semester}`} sitting={sitting} scheme={previous.gradingScheme} />
+          ))}
         </Box>
       ))}
 

@@ -30,13 +30,7 @@ import { ResultApi } from 'src/api';
 
 import Iconify from 'src/components/iconify';
 
-import { ResitMarker } from '../result-markers';
-
-const KINDS = {
-  correction: { label: 'Correction', color: 'info', icon: 'eva:edit-2-outline' },
-  resit: { label: 'Resit', color: 'secondary', icon: 'mdi:restore' },
-  reopen: { label: 'Reopened', color: 'warning', icon: 'eva:unlock-outline' },
-};
+import { ResitMarker, CHANGE_KINDS, decisionText } from '../result-markers';
 
 const LOCKED = ['approved', 'published'];
 
@@ -47,7 +41,7 @@ const scoreText = (snapshot) =>
 
 /** One entry of the history: kind, before → after, reason, who and when. */
 function RevisionRow({ revision }) {
-  const kind = KINDS[revision.kind] || {
+  const kind = CHANGE_KINDS[revision.kind] || {
     label: revision.kind,
     color: 'default',
     icon: 'eva:edit-outline',
@@ -87,6 +81,11 @@ function RevisionRow({ revision }) {
               {before.status} → {after.status}
             </Typography>
           )}
+          {revision.resitScore != null && (
+            <Typography variant="caption" color="text.secondary">
+              Resit score {revision.resitScore}; the higher score stayed
+            </Typography>
+          )}
         </Stack>
         {revision.reason && (
           <Box
@@ -105,6 +104,7 @@ function RevisionRow({ revision }) {
         <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.5 }}>
           <Typography variant="caption" color="text.secondary">
             {revision.changedBy?.name || 'Someone'}
+            {revision.approvedBy ? `, approved by ${revision.approvedBy.name}` : ''}
           </Typography>
           <Typography variant="caption" color="text.disabled">
             ·
@@ -165,6 +165,8 @@ export default function RevisionDialog({
   const info = query.data?.result;
   const revisions = query.data?.revisions || [];
   const resit = query.data?.resit || null;
+  const pendingChange = query.data?.pendingChange || null;
+  const failDecision = info?.failDecision || null;
 
   // The server's copy once loaded; the broadsheet row until then
   const current = {
@@ -178,10 +180,18 @@ export default function RevisionDialog({
   const failed = current.isPass === false;
   const changing = canRevise && locked && mode === 'change';
 
-  // A resit only replaces a failed result
+  // A resit only replaces a failed result; a course failed by decision has no score to correct
   useEffect(() => {
     if (!failed && kind === 'resit') setKind('correction');
-  }, [failed, kind]);
+    if (failDecision && kind === 'correction') setKind('resit');
+  }, [failed, failDecision, kind]);
+
+  let blocked = '';
+  if (pendingChange) {
+    blocked = `A change is already waiting for approval (${CHANGE_KINDS[pendingChange.kind]?.label || pendingChange.kind}: ${pendingChange.proposed?.score} ${pendingChange.proposed?.grade}). It has to be approved, rejected or withdrawn first.`;
+  } else if (failDecision && !failDecision.resitAllowed) {
+    blocked = `The course was failed by decision (${decisionText(failDecision)}). Withdraw the decision on the broadsheet before changing the score.`;
+  }
 
   const n = Number(score);
   const validScore = score.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100;
@@ -191,6 +201,7 @@ export default function RevisionDialog({
   const canSubmit =
     changing &&
     Boolean(info) &&
+    !blocked &&
     validScore &&
     Boolean(reason.trim()) &&
     !sameScore &&
@@ -207,6 +218,12 @@ export default function RevisionDialog({
     setError('');
     try {
       const out = await ResultApi.revise(resultId, { score: n, reason: reason.trim(), kind });
+      queryClient.invalidateQueries({ queryKey: ['result-changes'] });
+      if (out?.pending) {
+        queryClient.invalidateQueries({ queryKey: ['result-revisions', resultId] });
+        onRevised(`Sent for approval: ${courseCode} stays at ${current.score} (${current.grade}) until someone else approves the change`);
+        return;
+      }
       const { before, after } = out?.revision || {};
       // Same wording as the API's message, which the client does not pass back
       const verb = kind === 'resit' ? 'Resit score recorded' : 'Score changed';
@@ -227,7 +244,7 @@ export default function RevisionDialog({
   };
 
   let resitAlert = null;
-  if (changing && kind === 'resit') {
+  if (changing && !blocked && kind === 'resit') {
     if (query.isLoading) resitAlert = <LinearProgress sx={{ height: 2 }} />;
     else if (!resit) {
       resitAlert = (
@@ -321,8 +338,16 @@ export default function RevisionDialog({
             <Alert severity="warning">{errorText(query.error, 'Could not load the history')}</Alert>
           )}
 
+          {failDecision && (
+            <Alert severity="error">
+              Failed by decision: {decisionText(failDecision)}
+              {failDecision.note ? ` — ${failDecision.note}` : ''}
+            </Alert>
+          )}
+          {changing && blocked && <Alert severity="warning">{blocked}</Alert>}
+
           {/* Change the score */}
-          {changing && (
+          {changing && !blocked && (
             <>
               <Divider />
               {/* A resit only replaces a failed result */}
@@ -330,6 +355,7 @@ export default function RevisionDialog({
                 <RadioGroup row value={kind} onChange={(e) => setKind(e.target.value)}>
                   <FormControlLabel
                     value="correction"
+                    disabled={Boolean(failDecision)}
                     control={<Radio size="small" />}
                     label="Correction"
                   />
@@ -409,8 +435,8 @@ export default function RevisionDialog({
 
               {current.status === 'published' && (
                 <Typography variant="caption" color="text.secondary">
-                  This result is published: the student sees the new score straight away. Staff can
-                  still see the old one here.
+                  This result is published, so someone else has to approve the change. The student keeps
+                  seeing the old score until then.
                 </Typography>
               )}
               {error && <Alert severity="error">{error}</Alert>}

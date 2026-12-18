@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async';
 
 import config from 'src/config';
 
-import { ResultTableView } from 'src/sections/result/table';
+import ResultsView from 'src/sections/result/results-view';
 
 // ----------------------------------------------------------------------
 
@@ -13,7 +13,7 @@ export default function ResultPage() {
         <title>Results | {config.appName}</title>
       </Helmet>
 
-      <ResultTableView />
+      <ResultsView />
     </>
   );
 }

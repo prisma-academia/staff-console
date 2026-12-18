@@ -115,7 +115,10 @@ export const PERMISSION_CATEGORIES = [
       { id: 'approve_result', label: '3. Approve drafts', description: 'Lock complete drafts as approved' },
       { id: 'publish_result', label: '4. Publish results', description: 'Release selected students or courses to the student portal' },
       { id: 'reopen_result', label: 'Reopen for corrections', description: 'Send selected approved or published results back to draft, with a reason' },
-      { id: 'revise_result', label: 'Change a published score', description: 'Correct a published score or record a resit score without reopening; the old score is kept in the history' },
+      { id: 'revise_result', label: 'Change a published score', description: 'Correct a published score or record a resit score without reopening; someone else approves it, and the old score is kept in the history' },
+      { id: 'decide_course_fail', label: 'Fail any course', description: "Decide that a student failed a course and why, e.g. malpractice (instructors can always do this for their own courses)" },
+      { id: 'approve_result_change', label: 'Approve changes to published results', description: 'Approve or reject corrections, resit scores and fail decisions that someone else asked for' },
+      { id: 'manage_repeat', label: 'Decide who repeats a class', description: 'Confirm or waive repeating for students who reached the limit of failed courses' },
     ],
   },
   {

@@ -1,19 +1,15 @@
 // Which broadsheet results can be published. Mirrors the API rule in
 // ResultController._publishReadiness; the API stays the source of truth.
 //
-// A result can be published when its score sheet is complete: the course's
-// assessment setup is valid and every assessment has a score. Overrides
-// (scores typed in on the broadsheet) count as complete. A draft whose scores
-// changed after it was computed is out of date and must be computed again.
+// The API compares every draft and approved result with what computing it now would
+// save, and sends the answer as the row's `state`: 'ok', 'incomplete' (scores missing
+// or the setup is invalid) or 'stale' (scores, scheme or units changed since).
 
 /** 'published' | 'ready' | 'incomplete' | 'stale' | 'none' */
 export function rowState(row) {
   if (row.status === 'published') return 'published';
   if (!row.resultId) return 'none';
-  if (row.isOverride) return 'ready';
-  if (row.setupError || !row.complete) return 'incomplete';
-  if (row.status === 'draft' && row.stale) return 'stale';
-  return 'ready';
+  return row.state === 'incomplete' || row.state === 'stale' ? row.state : 'ready';
 }
 
 /** Why a row stops its student or course from being published, or null. */
@@ -23,7 +19,9 @@ export function rowBlocker(row) {
       if (row.setupError) return 'assessment setup invalid';
       return row.missing?.length ? `missing ${row.missing.join(', ')}` : 'scores incomplete';
     case 'stale':
-      return 'out of date, compute again';
+      return row.status === 'approved'
+        ? 'out of date: reopen and compute again'
+        : 'out of date, compute again';
     case 'none':
       if (row.calculatedScore != null)
         return row.complete

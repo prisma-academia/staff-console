@@ -75,6 +75,9 @@ export const PERMISSIONS = {
   OVERRIDE_RESULT: 'override_result',
   VIEW_RESULT_ACTIVITY: 'view_result_activity',
   REVISE_RESULT: 'revise_result',
+  DECIDE_COURSE_FAIL: 'decide_course_fail',
+  APPROVE_RESULT_CHANGE: 'approve_result_change',
+  MANAGE_REPEAT: 'manage_repeat',
 
   VIEW_RESIT: 'view_resit',
   MANAGE_RESIT_PRICE: 'manage_resit_price',
