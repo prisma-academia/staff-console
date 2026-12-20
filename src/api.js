@@ -904,7 +904,10 @@ export const AssessmentApi = {
   saveScoreSheet: (body) => apiClient.put('assessment/score-sheet', body),
   /** Courses with their assessment setup, score progress and result status for a session. */
   getCourseOverview: (params = {}) => apiClient.get(`assessment/courses?${buildQueryString(params)}`),
-  /** Replace a course's assessment split: { assessments: [{ type, maxScore, weight }], confirmDeleteScores } */
+  /**
+   * Replace a course's assessment split: { assessments: [{ type, maxScore, weight }], confirmDeleteScores,
+   * sessionId, startNewSplit }. startNewSplit keeps the old split for sessions before sessionId.
+   */
   saveCourseSetup: (courseId, body) => apiClient.put(`assessment/course/${courseId}`, body),
   /** Apply one split to many courses: { courseIds, assessments, overwrite } */
   applyTemplate: (body) => apiClient.post('assessment/apply-template', body),
@@ -995,9 +998,10 @@ export const ResultApi = {
       `result/student/${studentId}/gpa${queryString ? `?${queryString}` : ''}`
     );
   },
-  downloadStudentResultPdf: async (studentId, classLevelId, semester) => {
+  // sessionId picks the sitting when the student sat the level more than once
+  downloadStudentResultPdf: async (studentId, classLevelId, semester, sessionId) => {
     const path = `student/${studentId}/classLevel/${classLevelId}/semester/${encodeURIComponent(semester)}`;
-    return resultBlobFetch(path);
+    return resultBlobFetch(path, sessionId ? { sessionId } : {});
   },
   // Academic record: sittings, GPA, CGPA, class of award, failed courses still to resit
   getStudentSummary: (studentId) => apiClient.get(`result/student/${studentId}/summary`),
@@ -1013,10 +1017,31 @@ export const ResultApi = {
     return createRequestFullResult(`result/activity${queryString ? `?${queryString}` : ''}`);
   },
   // History of a locked result and whether a resit score may be recorded:
-  // { result, revisions, resit: { required, entitled, registration, message } | null }
+  // { result, revisions, pendingChange, resit: { required, entitled, registration, message } | null }
   getRevisions: (id) => apiClient.get(`result/${id}/revisions`),
-  // Change an approved / published score in place: { score, reason, kind: 'correction' | 'resit' }
+  // Change an approved / published score in place: { score, reason, kind: 'correction' | 'resit' }.
+  // A published result only changes once someone else approves: the answer then has pending: true
   revise: (id, body) => apiClient.post(`result/${id}/revise`, body),
+  // A teacher decides a course is failed: { studentId, courseId, sessionId, reason, note, resitAllowed }
+  setFailDecision: (body) => apiClient.post('result/fail-decision', body),
+  // ... or takes that back: { studentId, courseId, sessionId, reason }
+  withdrawFailDecision: (body) => apiClient.post('result/fail-decision/withdraw', body),
+  // Changes to published results: { status, page, limit } -> { pending, rows, pagination }
+  getChanges: (params = {}) => apiClient.get(`result/changes?${buildQueryString(params)}`),
+  // action 'approve' | 'reject' | 'cancel', body { ids, note } -> { done, failed, rows }
+  decideChanges: (action, body) => apiClient.post(`result/changes/${action}`, body),
+};
+
+// Repeating a class after failing too many courses (the grading scheme's repeat rule)
+export const RepeatApi = {
+  // { classLevelId, sessionId } -> { sessions, classLevels, suggested }
+  getTargets: (params) => apiClient.get(`repeat/targets?${buildQueryString(params)}`),
+  getStudent: (studentId) => apiClient.get(`repeat/student/${studentId}`),
+  // { studentIds, sessionId, toSessionId, toClassLevelId, note }
+  confirm: (body) => apiClient.post('repeat/confirm', body),
+  // { studentIds, sessionId, note }
+  waive: (body) => apiClient.post('repeat/waive', body),
+  undo: (id, reason) => apiClient.post(`repeat/${id}/undo`, { reason }),
 };
 
 // Resits of failed courses: prices and student registrations

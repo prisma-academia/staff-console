@@ -52,6 +52,7 @@ const EditSession = ({ open, setOpen, session }) => {
       currentSemester: session?.currentSemester || 'First Semester',
       startDate: parseDate(session?.startDate),
       endDate: parseDate(session?.endDate),
+      resitDeadline: parseDate(session?.resitDeadline),
       isCurrent: Boolean(session?.isCurrent),
     }),
     [session]
@@ -85,6 +86,13 @@ const EditSession = ({ open, setOpen, session }) => {
     endDate: Yup.date()
       .required('End date is required')
       .min(Yup.ref('startDate'), 'End date must be after start date'),
+    resitDeadline: Yup.date()
+      .transform((value, original) => (original ? value : null))
+      .nullable()
+      .when('startDate', (startDate, schema) => {
+        const [start] = [].concat(startDate);
+        return start ? schema.min(start, 'Must be after the start date') : schema;
+      }),
     isCurrent: Yup.boolean(),
   });
 
@@ -100,6 +108,7 @@ const EditSession = ({ open, setOpen, session }) => {
         currentSemester: values.currentSemester || 'First Semester',
         startDate: values.startDate ? new Date(values.startDate).toISOString() : undefined,
         endDate: values.endDate ? new Date(values.endDate).toISOString() : undefined,
+        resitDeadline: values.resitDeadline ? new Date(values.resitDeadline).toISOString() : null,
         isCurrent: Boolean(values.isCurrent),
       };
       const variables = { id: session._id, data: payload };
@@ -205,6 +214,22 @@ const EditSession = ({ open, setOpen, session }) => {
                       onChange={formik.handleChange}
                       error={formik.touched.endDate && Boolean(formik.errors.endDate)}
                       helperText={formik.touched.endDate && formik.errors.endDate}
+                    />
+                  </Grid>
+                  <Grid item xs={12}>
+                    <TextField
+                      label="Resit deadline (optional)"
+                      name="resitDeadline"
+                      type="date"
+                      fullWidth
+                      InputLabelProps={{ shrink: true }}
+                      value={formik.values.resitDeadline}
+                      onChange={formik.handleChange}
+                      error={formik.touched.resitDeadline && Boolean(formik.errors.resitDeadline)}
+                      helperText={
+                        (formik.touched.resitDeadline && formik.errors.resitDeadline) ||
+                        'Last day for students to register, pay for and take resits of courses failed in this session. Staff can still register late. Empty: no deadline.'
+                      }
                     />
                   </Grid>
                   <Grid item xs={12}>

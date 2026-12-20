@@ -174,8 +174,8 @@ const useNavConfig = () => {
       title: 'Results',
       path: '/result',
       icon: <Iconify icon="eva:clipboard-fill" width={24} />,
-      // The page is the broadsheet, which needs build_result to load
-      permission: PERMISSIONS.BUILD_RESULT,
+      // The broadsheet needs build_result; approvers who lack it get the approval list
+      anyOf: [PERMISSIONS.BUILD_RESULT, PERMISSIONS.APPROVE_RESULT_CHANGE],
     },
     {
       title: 'Grading Schemes',

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSnackbar } from 'notistack';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import Card from '@mui/material/Card';
@@ -29,7 +30,6 @@ import Can from 'src/components/permission/can';
 import { GenericTable } from 'src/components/generic-table';
 
 import PresetDialog from '../preset-dialog';
-import GradingSchemeEditor from '../grading-scheme-editor';
 
 // ----------------------------------------------------------------------
 
@@ -39,8 +39,9 @@ export default function GradingSchemeView() {
   const theme = useTheme();
   const { enqueueSnackbar } = useSnackbar();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const openScheme = (scheme) => navigate(`/grading-scheme/${scheme._id}`);
 
-  const [editor, setEditor] = useState({ open: false, scheme: null });
   const [presetOpen, setPresetOpen] = useState(false);
   const [toDelete, setToDelete] = useState(null);
 
@@ -59,7 +60,7 @@ export default function GradingSchemeView() {
     onSuccess: (copy) => {
       refresh();
       enqueueSnackbar(`Created "${copy.name}"`, { variant: 'success' });
-      setEditor({ open: true, scheme: copy });
+      openScheme(copy);
     },
     onError: (err) => enqueueSnackbar(errorMessage(err), { variant: 'error' }),
   });
@@ -90,6 +91,11 @@ export default function GradingSchemeView() {
             {row.locked && (
               <Tooltip title="Grades approved or published results. Its grading rules can no longer change; duplicate it to make a new version.">
                 <Chip size="small" color="warning" icon={<Iconify icon="eva:lock-fill" />} label="Locked" />
+              </Tooltip>
+            )}
+            {row.repeatRule?.enabled && (
+              <Tooltip title={`Failing ${row.repeatRule.failThreshold ?? 3} or more courses in a session repeats the class`}>
+                <Chip size="small" color="info" variant="outlined" label="Repeat the class" />
               </Tooltip>
             )}
             {row.examOutcome?.enabled && (
@@ -166,7 +172,7 @@ export default function GradingSchemeView() {
       cellSx: { width: '15%' },
       renderCell: (row) => (
         <Stack direction="row" spacing={0.5} justifyContent="flex-end" onClick={(e) => e.stopPropagation()}>
-          <IconButton size="small" color="primary" title={row.locked ? 'View' : 'Edit'} onClick={() => setEditor({ open: true, scheme: row })}>
+          <IconButton size="small" color="primary" title={row.locked ? 'View' : 'Edit'} onClick={() => openScheme(row)}>
             <Iconify icon={row.locked ? 'eva:eye-fill' : 'eva:edit-fill'} />
           </IconButton>
           <Can do={PERMISSIONS.ADD_GRADING_SCHEME}>
@@ -224,7 +230,7 @@ export default function GradingSchemeView() {
               <Button
                 variant="outlined"
                 startIcon={<Iconify icon="eva:plus-fill" />}
-                onClick={() => setEditor({ open: true, scheme: null })}
+                onClick={() => navigate('/grading-scheme/new')}
                 sx={{ px: 3 }}
               >
                 Blank scheme
@@ -256,7 +262,7 @@ export default function GradingSchemeView() {
             isLoading={isLoading}
             isFetching={isFetching}
             maxHeight={null}
-            onRowClick={(row) => setEditor({ open: true, scheme: row })}
+            onRowClick={(row) => openScheme(row)}
           />
         </Card>
       </Box>
@@ -268,22 +274,9 @@ export default function GradingSchemeView() {
         onCreated={(scheme) => {
           refresh();
           setPresetOpen(false);
-          setEditor({ open: true, scheme });
+          openScheme(scheme);
         }}
       />
-
-      {editor.open && (
-        <GradingSchemeEditor
-          open={editor.open}
-          scheme={editor.scheme}
-          onClose={() => setEditor({ open: false, scheme: null })}
-          onSaved={() => refresh()}
-          onDuplicate={(id) => {
-            setEditor({ open: false, scheme: null });
-            duplicate(id);
-          }}
-        />
-      )}
 
       <Dialog open={Boolean(toDelete)} onClose={() => setToDelete(null)}>
         <DialogTitle>Delete grading scheme</DialogTitle>

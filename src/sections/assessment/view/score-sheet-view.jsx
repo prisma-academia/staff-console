@@ -2,8 +2,8 @@ import Papa from 'papaparse';
 import PropTypes from 'prop-types';
 import { useSnackbar } from 'notistack';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { memo, useRef, useMemo, useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { memo, useRef, useMemo, useState, useEffect, useCallback } from 'react';
 
 import LoadingButton from '@mui/lab/LoadingButton';
 import {
@@ -38,12 +38,15 @@ import {
 } from '@mui/material';
 
 import { usePermissions } from 'src/utils/permissions';
-import { gradeBg, gradeTone, courseTotal, gradeScore, describeSplit, RESULT_STATUS_COLORS } from 'src/utils/grading';
+import { gradeBg, gradeTone, gradeScore, courseTotal, describeSplit, RESULT_STATUS_COLORS } from 'src/utils/grading';
 
-import { PERMISSIONS } from 'src/permissions/constants';
 import { ResultApi, AssessmentApi } from 'src/api';
+import { PERMISSIONS } from 'src/permissions/constants';
 
 import Iconify from 'src/components/iconify';
+
+import { decisionText } from 'src/sections/result/result-markers';
+import FailDecisionDialog from 'src/sections/result/fail-decision-dialog';
 
 import useScoringSession from '../use-scoring-session';
 import AssessmentSetupDrawer from '../assessment-setup-drawer';
@@ -271,7 +274,7 @@ export default function ScoreSheetView() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const { check } = usePermissions();
+  const { check, checkAny } = usePermissions();
   const [params, setParams] = useSearchParams();
   const courseId = params.get('courseId') || '';
   const { sessionId, sessions, setSessionId } = useScoringSession();
@@ -281,6 +284,7 @@ export default function ScoreSheetView() {
   const [filter, setFilter] = useState('all');
   const [computeOpen, setComputeOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [failing, setFailing] = useState(null); // { row, withdraw } while the fail dialog is open
   const tableRef = useRef(null);
   const fileRef = useRef(null);
 
@@ -306,6 +310,9 @@ export default function ScoreSheetView() {
   const sheet = sheetQuery.data || null;
   const assessments = useMemo(() => sheet?.assessments ?? [], [sheet]);
   const canEdit = Boolean(sheet?.access?.canEdit) && check(PERMISSIONS.EDIT_ASSESSMENT_SCORES);
+  const canFail =
+    Boolean(sheet?.access?.canDecideFail) &&
+    checkAny([PERMISSIONS.EDIT_ASSESSMENT_SCORES, PERMISSIONS.DECIDE_COURSE_FAIL]);
 
   // Unsaved edits belong to one course and session
   useEffect(() => {
@@ -360,7 +367,7 @@ export default function ScoreSheetView() {
       const total = courseTotal(assessments, numeric);
       const scheme = sheet.schemes?.[s.programId] || null;
       const graded = total.total != null ? gradeScore(total.total, scheme) : null;
-      const stale = s.result?.status === 'draft' && !s.result.isOverride && graded && total.complete && graded.score !== s.result.score;
+      const stale = s.result?.status === 'draft' && !s.result.isOverride && !s.result.isResit && graded && total.complete && graded.score !== s.result.score;
       return { ...s, original, values, invalid, changed, total, graded, scheme, stale };
     });
   }, [sheet, assessments, edits]);
@@ -914,7 +921,7 @@ export default function ScoreSheetView() {
                             '—'
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
                           {row.result ? (
                             <Stack direction="row" spacing={0.5} alignItems="center">
                               <Chip size="small" label={row.result.status} color={RESULT_STATUS_COLORS[row.result.status]} variant="outlined" sx={{ height: 20 }} />
@@ -931,11 +938,51 @@ export default function ScoreSheetView() {
                                   <Iconify icon="eva:alert-triangle-fill" width={14} sx={{ color: 'warning.main' }} />
                                 </Tooltip>
                               )}
+                              {row.result.pendingChange && (
+                                <Tooltip title="A change to this published result is waiting for approval">
+                                  <Iconify icon="eva:clock-fill" width={14} sx={{ color: 'warning.main' }} />
+                                </Tooltip>
+                              )}
                             </Stack>
                           ) : (
                             <Typography variant="caption" color="text.disabled">
                               Not computed
                             </Typography>
+                          )}
+                          {row.result?.failDecision && (
+                            <Tooltip title={row.result.failDecision.note || ''}>
+                              <Typography variant="caption" color="error.main" display="block">
+                                Failed: {decisionText(row.result.failDecision)}
+                              </Typography>
+                            </Tooltip>
+                          )}
+                          {canFail && !row.result?.pendingChange && (
+                            <Stack direction="row" spacing={0.5}>
+                              <Tooltip title={dirtyCount ? 'Save your changes first' : 'Decide that the student failed this course, e.g. malpractice or absence'}>
+                                <span>
+                                  <Button
+                                    size="small"
+                                    color="inherit"
+                                    disabled={dirtyCount > 0}
+                                    onClick={() => setFailing({ row, withdraw: false })}
+                                    sx={{ minWidth: 0, px: 0.5, py: 0, typography: 'caption' }}
+                                  >
+                                    {row.result?.failDecision ? 'Change' : 'Fail course'}
+                                  </Button>
+                                </span>
+                              </Tooltip>
+                              {row.result?.failDecision && (
+                                <Button
+                                  size="small"
+                                  color="inherit"
+                                  disabled={dirtyCount > 0}
+                                  onClick={() => setFailing({ row, withdraw: true })}
+                                  sx={{ minWidth: 0, px: 0.5, py: 0, typography: 'caption' }}
+                                >
+                                  Withdraw
+                                </Button>
+                              )}
+                            </Stack>
                           )}
                         </TableCell>
                       </TableRow>
@@ -1002,8 +1049,27 @@ export default function ScoreSheetView() {
           queryClient.invalidateQueries({ queryKey: ['assessment-overview'] });
         }}
       />
+      <FailDecisionDialog
+        open={Boolean(failing)}
+        student={failing?.row}
+        course={sheet ? { courseId: sheet.course.id, courseCode: sheet.course.code, courseName: sheet.course.name } : undefined}
+        sessionId={sessionId}
+        result={failing?.row.result}
+        reasons={sheet?.failReasons}
+        withdraw={Boolean(failing?.withdraw)}
+        onClose={() => setFailing(null)}
+        onDone={(message, warnings) => {
+          enqueueSnackbar(message, { variant: 'success' });
+          warnings.forEach((w) => enqueueSnackbar(w, { variant: 'warning', autoHideDuration: 10000 }));
+          setFailing(null);
+          ['score-sheet', 'assessment-overview', 'result-builder', 'result-changes'].forEach((key) =>
+            queryClient.invalidateQueries({ queryKey: [key] })
+          );
+        }}
+      />
       <AssessmentSetupDrawer
         open={setupOpen}
+        session={sheet ? { _id: sheet.session.id, name: sheet.session.name || sheet.session.code } : null}
         course={setupCourse}
         readOnly={!check(PERMISSIONS.EDIT_ASSESSMENT)}
         onClose={() => setSetupOpen(false)}

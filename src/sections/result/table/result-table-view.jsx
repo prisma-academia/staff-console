@@ -49,8 +49,10 @@ import Iconify from 'src/components/iconify';
 
 import ReopenDialog from './reopen-dialog';
 import RevisionDialog from './revision-dialog';
-import { OutcomeChip } from '../result-markers';
+import { RepeatDialog } from '../repeat-dialogs';
 import CourseReadiness from './course-readiness';
+import FailDecisionDialog from '../fail-decision-dialog';
+import { RepeatChip, OutcomeChip } from '../result-markers';
 import ResultActivityDrawer from './result-activity-drawer';
 import { ResultCell, ResultCellPopover } from './result-cell';
 import useScoringSession from '../../assessment/use-scoring-session';
@@ -151,6 +153,9 @@ export default function ResultTableView() {
   // While the change-score / history dialog is open: { studentId, courseId, resultId, carry, view, kind }
   const [revising, setRevising] = useState(null);
   const [failedOnly, setFailedOnly] = useState(false);
+  const [repeatOnly, setRepeatOnly] = useState(false);
+  const [failing, setFailing] = useState(null); // { studentId, courseId, carry, withdraw } while the fail dialog is open
+  const [repeating, setRepeating] = useState(null); // students in the repeat dialog
 
   const permissions = {
     compute: check(PERMISSIONS.COMPUTE_RESULT),
@@ -158,6 +163,8 @@ export default function ResultTableView() {
     remove: check(PERMISSIONS.DELETE_RESULT),
     reopen: check(PERMISSIONS.REOPEN_RESULT),
     revise: check(PERMISSIONS.REVISE_RESULT),
+    fail: check(PERMISSIONS.DECIDE_COURSE_FAIL),
+    repeat: check(PERMISSIONS.MANAGE_REPEAT),
   };
   const canBuild = check(PERMISSIONS.BUILD_RESULT);
 
@@ -178,9 +185,12 @@ export default function ResultTableView() {
   // Exam outcome per student; null when the scheme's outcome rule is off
   const outcomeSummary = meta?.outcomeSummary || null;
   const outcomeOn = Boolean(outcomeSummary);
+  // Who must repeat the class; null when the scheme's repeat rule is off and nobody is repeating
+  const repeatSummary = meta?.repeatSummary || null;
   const reload = () => {
     queryClient.invalidateQueries({ queryKey: ['result-builder'] });
     queryClient.invalidateQueries({ queryKey: ['result-activity'] });
+    queryClient.invalidateQueries({ queryKey: ['result-changes'] });
   };
 
   const clearSelection = () => {
@@ -190,6 +200,7 @@ export default function ResultTableView() {
   useEffect(() => {
     setPopover(null);
     setRevising(null);
+    setFailing(null);
     setSelectedStudents(new Set());
     setSelectedCourses(new Set());
   }, [programId, classId, semester, sessionId]);
@@ -201,9 +212,19 @@ export default function ResultTableView() {
     return students.filter(
       (s) =>
         (!term || `${s.regNumber} ${s.name}`.toLowerCase().includes(term)) &&
-        (!failedOnly || !outcomeOn || s.outcome?.status === 'fail')
+        (!failedOnly || !outcomeOn || s.outcome?.status === 'fail') &&
+        (!repeatOnly || !repeatSummary || ['repeat', 'owing'].includes(s.repeat?.status) || s.repeat?.decision)
     );
-  }, [students, search, failedOnly, outcomeOn]);
+  }, [students, search, failedOnly, outcomeOn, repeatOnly, repeatSummary]);
+  const undecided = useMemo(
+    () => students.filter((s) => s.repeat?.status === 'repeat' && !s.repeat.decision),
+    [students]
+  );
+  // Below the limit, but a course has no resit left
+  const owing = useMemo(
+    () => students.filter((s) => s.repeat?.status === 'owing' && !s.repeat.decision),
+    [students]
+  );
   const provisionalOutcomes = useMemo(
     () => students.filter((s) => s.outcome?.provisional).length,
     [students]
@@ -217,10 +238,9 @@ export default function ResultTableView() {
   };
   let emptyText = 'No students in this class.';
   if (students.length) {
-    emptyText =
-      failedOnly && outcomeOn && !search.trim()
-        ? 'No student failed this sitting.'
-        : 'No student matches your filters.';
+    emptyText = 'No student matches your filters.';
+    if (!search.trim() && repeatOnly && repeatSummary) emptyText = 'No student has reached the repeat limit or owes a course with no resit left.';
+    else if (!search.trim() && failedOnly && outcomeOn) emptyText = 'No student failed this sitting.';
   }
 
   const totals = useMemo(() => {
@@ -305,6 +325,11 @@ export default function ResultTableView() {
     (revising.carry ? revisingStudent.carryOvers : revisingStudent.courses).find(
       (c) => c.courseId === revising.courseId
     );
+
+  const failingStudent = failing && students.find((s) => s.studentId === failing.studentId);
+  const failingCourse =
+    failingStudent &&
+    (failing.carry ? failingStudent.carryOvers : failingStudent.courses).find((c) => c.courseId === failing.courseId);
 
   // ------------------------------------------------------------------
   // Actions
@@ -608,6 +633,37 @@ export default function ResultTableView() {
                   }
                 />
               </Stack>
+              {/* Repeating the class: who reached the limit of finally failed courses this session */}
+              {repeatSummary && (
+                <>
+                  <Divider />
+                  <Stack direction="row" flexWrap="wrap" alignItems="center" gap={1} sx={{ px: 2, py: 1.5 }}>
+                    <Typography variant="subtitle2" sx={{ mr: 0.5 }}>
+                      Repeating the class
+                    </Typography>
+                    <Chip size="small" color={repeatSummary.repeat ? 'error' : 'default'} label={`${repeatSummary.repeat} to decide`} />
+                    {repeatSummary.confirmed > 0 && <Chip size="small" variant="outlined" color="error" label={`${repeatSummary.confirmed} repeating`} />}
+                    {repeatSummary.waived > 0 && <Chip size="small" variant="outlined" color="info" label={`${repeatSummary.waived} may move on`} />}
+                    {owing.length > 0 && <Chip size="small" variant="outlined" color="warning" label={`${owing.length} can't move up`} />}
+                    {repeatSummary.open > 0 && <Chip size="small" variant="outlined" label={`${repeatSummary.open} still open`} />}
+                    <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 240 }}>
+                      {scheme?.repeatRule?.enabled
+                        ? `${scheme.repeatRule.failThreshold} or more courses finally failed in the session, both semesters. Courses still to resit, publish or sit are not counted yet. Below that, a student who owes a course with no resit left can't move up.`
+                        : 'The repeat rule is off for this programme now; earlier decisions still stand.'}
+                    </Typography>
+                    {permissions.repeat && undecided.length > 0 && (
+                      <Button size="small" variant="contained" color="error" onClick={() => setRepeating(undecided)}>
+                        Decide on {undecided.length}
+                      </Button>
+                    )}
+                    {permissions.repeat && owing.length > 0 && (
+                      <Button size="small" variant="outlined" color="warning" onClick={() => setRepeating(owing)}>
+                        Review {owing.length} who can&apos;t move up
+                      </Button>
+                    )}
+                  </Stack>
+                </>
+              )}
               {/* Exam outcome: how many passed, passed with courses to resit, or failed this sitting */}
               {outcomeOn && (
                 <>
@@ -730,6 +786,12 @@ export default function ResultTableView() {
                     label={`${outcomeLabels.fail} only`}
                   />
                 )}
+                {repeatSummary && (
+                  <FormControlLabel
+                    control={<Switch size="small" color="error" checked={repeatOnly} onChange={(e) => setRepeatOnly(e.target.checked)} />}
+                    label="Held back only"
+                  />
+                )}
                 <FormControlLabel control={<Switch size="small" checked={showBreakdown} onChange={(e) => setShowBreakdown(e.target.checked)} />} label="Show assessment scores" />
               </Stack>
               {scheme && (
@@ -821,6 +883,16 @@ export default function ResultTableView() {
                               <Chip size="small" color="warning" variant="outlined" label={`${student.outstanding.length} to resit`} sx={{ ml: 0.75, height: 18 }} />
                             </Tooltip>
                           )}
+                          {student.finallyFailed?.length > 0 && (
+                            <Tooltip title={`Failed with no resit left: ${student.finallyFailed.join(', ')}`}>
+                              <Chip size="small" color="error" variant="outlined" label={`${student.finallyFailed.length} failed`} sx={{ ml: 0.75, height: 18 }} />
+                            </Tooltip>
+                          )}
+                          <RepeatChip
+                            repeat={student.repeat}
+                            onClick={permissions.repeat && ['repeat', 'owing'].includes(student.repeat?.status) && !student.repeat.decision ? () => setRepeating([student]) : undefined}
+                            sx={{ ml: 0.75 }}
+                          />
                         </TableCell>
                         {student.courses.map((course) => (
                           <React.Fragment key={course.courseId}>
@@ -933,6 +1005,52 @@ export default function ResultTableView() {
             : undefined
         }
         onHistory={(student, course) => openRevision(student, course, popover?.carry, 'history')}
+        onFail={
+          permissions.fail
+            ? (student, course, withdraw) => {
+                setFailing({ studentId: student.studentId, courseId: course.courseId, carry: Boolean(popover?.carry), withdraw });
+                setPopover(null);
+              }
+            : undefined
+        }
+      />
+
+      <FailDecisionDialog
+        open={Boolean(failing)}
+        student={failingStudent || undefined}
+        course={failingCourse || undefined}
+        sessionId={sessionId}
+        result={
+          failingCourse?.resultId
+            ? {
+                status: failingCourse.status,
+                score: failingCourse.finalScore,
+                grade: failingCourse.finalGrade,
+                isPass: failingCourse.isPass,
+                isResit: failingCourse.isResit,
+                failDecision: failingCourse.failDecision,
+              }
+            : null
+        }
+        reasons={meta?.failReasons}
+        withdraw={Boolean(failing?.withdraw)}
+        onClose={() => setFailing(null)}
+        onDone={(message, warnings) => {
+          enqueueSnackbar(message, { variant: 'success' });
+          warnings.forEach((w) => enqueueSnackbar(w, { variant: 'warning', autoHideDuration: 10000 }));
+          setFailing(null);
+          reload();
+        }}
+      />
+
+      <RepeatDialog
+        open={Boolean(repeating)}
+        students={repeating || []}
+        classLevelId={classId}
+        sessionId={sessionId}
+        sessionName={meta?.session?.name}
+        onClose={() => setRepeating(null)}
+        onDone={reload}
       />
 
       <RevisionDialog
@@ -992,7 +1110,7 @@ export default function ResultTableView() {
             <Stack spacing={1.5} sx={{ pt: 1 }}>
               <Typography variant="body2">
                 Works out every student&apos;s course totals from the saved assessment scores, for the class&apos;s courses, and saves them as drafts graded with {scheme?.name || 'the programme’s grading scheme'}.
-                Approved and published results are not touched.
+                Approved and published results, resit scores and fail decisions are kept.
               </Typography>
               <FormControlLabel
                 control={<Checkbox checked={computeOptions.includeIncomplete} onChange={(e) => setComputeOptions((o) => ({ ...o, includeIncomplete: e.target.checked }))} />}
@@ -1034,7 +1152,7 @@ export default function ResultTableView() {
                 {pendingCompute > 0 && (
                   <Alert severity="warning">
                     {totals.unsaved} course total(s) have not been computed and {totals.stale} draft(s) are out of date. Compute
-                    drafts first if those should be included.
+                    drafts first; results that are out of date or incomplete are held back.
                   </Alert>
                 )}
               </>

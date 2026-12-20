@@ -39,8 +39,9 @@ import Label from 'src/components/label';
 import Iconify from 'src/components/iconify';
 
 import { formatDate } from 'src/sections/fee/fee-format';
-import { ResitMarker } from 'src/sections/result/result-markers';
 import RevisionDialog from 'src/sections/result/table/revision-dialog';
+import FailDecisionDialog from 'src/sections/result/fail-decision-dialog';
+import { ResitMarker, CHANGE_KINDS, decisionText } from 'src/sections/result/result-markers';
 
 import { formatPrice } from './resit-format';
 import useResitCatalogue from './use-resit-catalogue';
@@ -59,17 +60,24 @@ const PAYMENT_STATES = {
   cancelled: { label: 'Not registered', color: 'error' },
 };
 
-// Each student is in exactly one of the first three views
+// Each student is in exactly one view besides "All"
 const VIEWS = [
   { value: 'ready', label: 'Ready to record' },
   { value: 'waiting', label: 'Waiting for payment' },
+  { value: 'overdue', label: 'Deadline passed, to decide' },
+  { value: 'approval', label: 'Waiting for approval' },
   { value: 'recorded', label: 'Resit recorded' },
+  { value: 'failed', label: 'Failed, no resit' },
   { value: 'all', label: 'All' },
 ];
 
 const viewOf = (row) => {
+  if (row.pendingChange) return 'approval';
   if (row.status === 'recorded') return 'recorded';
-  return row.entitlement?.entitled ? 'ready' : 'waiting';
+  if (row.status === 'failed') return 'failed';
+  if (row.entitlement?.entitled) return 'ready';
+  // Nobody can register or pay any more, so someone has to decide on the course
+  return row.result.resitClosed ? 'overdue' : 'waiting';
 };
 
 const parseScore = (text) => {
@@ -133,6 +141,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
   const { check } = usePermissions();
   const canRecord = check(PERMISSIONS.REVISE_RESULT);
   const canManage = check(PERMISSIONS.MANAGE_RESIT);
+  const canFail = check(PERMISSIONS.DECIDE_COURSE_FAIL);
   const catalogue = useResitCatalogue();
 
   const [drafts, setDrafts] = useState({}); // resultId -> typed text
@@ -143,6 +152,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
   const [waiving, setWaiving] = useState(null);
   const [registering, setRegistering] = useState(null);
   const [history, setHistory] = useState(null);
+  const [failing, setFailing] = useState(null); // { row, withdraw }
 
   const sheetQuery = useQuery({
     queryKey: ['resit', 'sheet', courseId],
@@ -168,7 +178,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
   }, [sheet, reason]);
 
   const counts = useMemo(() => {
-    const out = { ready: 0, waiting: 0, recorded: 0, all: rows.length };
+    const out = { ready: 0, waiting: 0, overdue: 0, approval: 0, recorded: 0, failed: 0, all: rows.length };
     rows.forEach((row) => {
       out[viewOf(row)] += 1;
     });
@@ -198,7 +208,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
       const text = drafts[row.result._id];
       if (text === undefined || String(text).trim() === '') return;
       const score = parseScore(text);
-      if (Number.isNaN(score) || row.status !== 'to_record' || !row.entitlement?.entitled) invalid += 1;
+      if (Number.isNaN(score) || viewOf(row) !== 'ready') invalid += 1;
       else valid.push({ resultId: row.result._id, score });
     });
     return { valid, invalid };
@@ -209,6 +219,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
     queryClient.invalidateQueries({ queryKey: ['resit'] });
     queryClient.invalidateQueries({ queryKey: ['result-revisions'] });
     queryClient.invalidateQueries({ queryKey: ['student-academic-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['result-changes'] });
   };
 
   const { mutate: save, isPending: saving } = useMutation({
@@ -222,7 +233,11 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
         results.filter((r) => r.ok).forEach((r) => delete next[r.resultId]);
         return next;
       });
+      const pending = out?.pending || 0;
       const recorded = out?.recorded ?? results.length - failed.length;
+      if (pending) {
+        enqueueSnackbar(`${pending} resit score${pending === 1 ? '' : 's'} sent for approval`, { variant: 'success' });
+      }
       if (recorded) {
         enqueueSnackbar(`${recorded} resit score${recorded === 1 ? '' : 's'} recorded`, { variant: 'success' });
       }
@@ -259,7 +274,33 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
 
   // ------------------------------------------------------------------ cells
 
+  /** Failing a course for good, or taking that back (both wait for approval). */
+  const decisionCell = (row) => {
+    const button = (label, withdraw) => (
+      <Button size="small" color={withdraw ? 'inherit' : 'error'} onClick={() => setFailing({ row, withdraw })} sx={{ minWidth: 0, px: 1 }}>
+        {label}
+      </Button>
+    );
+    const { failDecision } = row.result;
+    const open = canFail && !row.pendingChange;
+    return (
+      <Stack alignItems="flex-start" spacing={0.25}>
+        {failDecision && (
+          <Tooltip title={failDecision.note || ''}>
+            <Typography variant="caption" color="error.main">
+              {decisionText(failDecision)}
+            </Typography>
+          </Tooltip>
+        )}
+        {open && failDecision && button('Withdraw', true)}
+        {open && !failDecision && row.status === 'to_record' && button('Fail course', false)}
+        {!failDecision && !(open && row.status === 'to_record') && <Typography variant="caption">—</Typography>}
+      </Stack>
+    );
+  };
+
   const paymentCell = (row) => {
+    if (row.status === 'failed') return <Typography variant="caption">—</Typography>;
     if (row.status === 'recorded') {
       return <Label color="success">Resit recorded</Label>;
     }
@@ -303,6 +344,26 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
 
   const scoreCell = (row, index) => {
     const scheme = schemes[row.schemeKey];
+    if (row.pendingChange) {
+      const { kind, score: asked, proposed } = row.pendingChange;
+      return (
+        <Stack spacing={0.25} alignItems="flex-start">
+          <Label color="warning">Waiting for approval</Label>
+          <Typography variant="caption" color="text.secondary">
+            {CHANGE_KINDS[kind]?.label || kind}
+            {asked != null ? `: ${asked}` : ''}
+            {proposed?.grade ? ` (${proposed.grade})` : ''}
+          </Typography>
+        </Stack>
+      );
+    }
+    if (row.status === 'failed') {
+      return (
+        <Typography variant="caption" color="text.secondary">
+          No resit allowed
+        </Typography>
+      );
+    }
     if (row.status === 'recorded') {
       const recordedAt = row.result.failedBefore?.recordedAt || row.result.lastRevisedAt;
       return (
@@ -490,12 +551,13 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
                 <TableCell>Failed score</TableCell>
                 <TableCell>Resit fee</TableCell>
                 <TableCell sx={{ minWidth: 220 }}>Resit score</TableCell>
+                <TableCell>Decision</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {!visible.length && (
                 <TableRow>
-                  <TableCell colSpan={5} sx={{ py: 5, textAlign: 'center', color: 'text.secondary' }}>
+                  <TableCell colSpan={6} sx={{ py: 5, textAlign: 'center', color: 'text.secondary' }}>
                     {view === 'ready' && !search
                       ? 'No student has a paid or waived resit for this course waiting for a score.'
                       : 'No students in this view.'}
@@ -531,6 +593,11 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
                         {row.result.semester}
                         {row.result.classLevel?.name ? ` · ${row.result.classLevel.name}` : ''}
                       </Typography>
+                      {row.status === 'to_record' && row.result.resitDeadline && (
+                        <Typography variant="caption" color={row.result.resitClosed ? 'error.main' : 'text.secondary'} component="div" noWrap>
+                          {row.result.resitClosed ? 'Resits closed' : 'Resit by'} {formatDate(row.result.resitDeadline)}
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell>
                       {row.result.failedBefore ? (
@@ -561,6 +628,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
                     </TableCell>
                     <TableCell>{paymentCell(row)}</TableCell>
                     <TableCell>{scoreCell(row, index)}</TableCell>
+                    <TableCell>{decisionCell(row)}</TableCell>
                   </TableRow>
                 );
               })}
@@ -661,7 +729,7 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
               )}
               {!entries.invalid && (
                 <Typography variant="caption" color="text.secondary">
-                  Students see them at once
+                  Students see each one once someone else approves it
                 </Typography>
               )}
             </Box>
@@ -700,6 +768,26 @@ export default function ResitScoresTab({ courseId, onCourseChange }) {
         </Paper>
       )}
 
+      <FailDecisionDialog
+        open={Boolean(failing)}
+        student={
+          failing
+            ? { studentId: failing.row.student._id, name: failing.row.student.name, regNumber: failing.row.student.regNumber }
+            : undefined
+        }
+        course={{ courseId, courseCode: sheet?.course?.code, courseName: sheet?.course?.name }}
+        sessionId={failing?.row.result.session?._id}
+        result={failing ? { ...failing.row.result, status: 'published' } : null}
+        reasons={sheet?.failReasons}
+        withdraw={Boolean(failing?.withdraw)}
+        onClose={() => setFailing(null)}
+        onDone={(message, warnings) => {
+          enqueueSnackbar(message, { variant: 'success' });
+          warnings.forEach((w) => enqueueSnackbar(w, { variant: 'warning', autoHideDuration: 10000 }));
+          setFailing(null);
+          invalidate();
+        }}
+      />
       <WaiveResitDialog registration={waiving} onClose={() => setWaiving(null)} />
       {canManage && (
         <RegisterResitDialog
