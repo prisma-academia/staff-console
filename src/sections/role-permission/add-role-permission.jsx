@@ -124,7 +124,10 @@ const AddRolePermissionModal = ({ open, setOpen }) => {
                 </Grid>
 
                 <Grid item xs={12}>
-                  <Typography variant="h6" sx={{ mb: 2, mt: 1 }}>Permissions</Typography>
+                  <Typography variant="h6" sx={{ mb: 1, mt: 1 }}>Permissions</Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    New users given this role start with these. Change one person&apos;s on their page under Users.
+                  </Typography>
                   <PermissionChecklist
                     value={formik.values.permissions}
                     onChange={(next) => formik.setFieldValue('permissions', next)}

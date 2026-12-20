@@ -122,7 +122,7 @@ export default function HomeView() {
                 admissionsLoading={admissions.isLoading}
                 admissionsError={admissions.isError}
                 sessionLabel={sessionLabel}
-                canOpenDashboard={access.dashboard}
+                canOpenDashboard={access.analytics}
                 showFinance={access.finance}
               />
             )}

@@ -112,7 +112,11 @@ export default function EditRolePermission({ open, setOpen, rolePermission }) {
               </Grid>
 
               <Grid item xs={12}>
-                <Typography variant="h6" sx={{ mb: 2, mt: 1 }}>Permissions</Typography>
+                <Typography variant="h6" sx={{ mb: 1, mt: 1 }}>Permissions</Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Only new users given this role start with these. People who already have it keep their own
+                  permissions; change those on each person&apos;s page under Users.
+                </Typography>
                 <PermissionChecklist
                   value={formik.values.permissions}
                   onChange={(next) => formik.setFieldValue('permissions', next)}

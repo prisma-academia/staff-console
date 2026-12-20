@@ -108,7 +108,6 @@ export const PERMISSIONS = {
   VIEW_CALENDAR: 'view_event',
 
   VIEW_ANALYTICS: 'view_analytics',
-  VIEW_DASHBOARD: 'view_dashboard',
 
   ADD_USER: 'add_user',
   EDIT_USER: 'edit_user',
@@ -140,11 +139,6 @@ export const PERMISSIONS = {
   VIEW_ASSESSMENT: 'view_assessment',
   VIEW_ASSESSMENT_SCORES: 'view_assessment_scores',
   EDIT_ASSESSMENT_SCORES: 'edit_assessment_scores',
-
-  ADD_SCORE: 'add_score',
-  EDIT_SCORE: 'edit_score',
-  DELETE_SCORE: 'delete_score',
-  VIEW_SCORE: 'view_score',
 
   // Template Studio (documents, emails, SMS and the Brand Kit)
   VIEW_DOC_STUDIO: 'view_doc_studio',

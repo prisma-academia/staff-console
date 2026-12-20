@@ -14,9 +14,9 @@ import { RepeatDialog, UndoRepeatDialog } from 'src/sections/result/repeat-dialo
 
 /**
  * Where a student stands against the repeat rule, with the decision to take or undo, and
- * the years they are repeating. `repeats` comes with the academic summary.
+ * the years they are repeating. `repeats` and `mustRepeat` come with the academic summary.
  */
-export default function RepeatStatus({ student, repeats }) {
+export default function RepeatStatus({ student, repeats, mustRepeat: atLimit = [] }) {
   const queryClient = useQueryClient();
   const { check } = usePermissions();
   const canManage = check(PERMISSIONS.MANAGE_REPEAT);
@@ -37,6 +37,8 @@ export default function RepeatStatus({ student, repeats }) {
 
   const mustRepeat = standing?.status === 'repeat' && !standing.decision;
   const owing = standing?.status === 'owing' && !standing.decision;
+  // The decision above is about the latest session; an earlier one can still be open
+  const earlier = atLimit.filter((m) => m.session.id !== standing?.session?._id);
   const name = [student?.personalInfo?.firstName, student?.personalInfo?.lastName].filter(Boolean).join(' ');
 
   return (
@@ -61,10 +63,18 @@ export default function RepeatStatus({ student, repeats }) {
             ? `The student already repeated ${timesText(standing.repeatsUsed)} (limit ${standing.maxRepeats}), so can't repeat again. `
             : ''}
           {mustRepeat
-            ? "The student can't move up until this is decided."
+            ? "No course can be resat and the student can't move up until this is decided."
             : 'Allow another resit by changing the fail decision, or let the student move on with a reason.'}
         </Alert>
       )}
+
+      {standing !== undefined &&
+        earlier.map((m) => (
+          <Alert key={m.session.id} severity="error" sx={{ mt: 2 }}>
+            <AlertTitle>{m.label}</AlertTitle>
+            {`Failed ${m.failedCount} courses in ${m.session.name} (limit ${m.threshold}): ${m.courses.join(', ')}. None can be resat until someone decides on the student from that session's broadsheet, under Results.`}
+          </Alert>
+        ))}
 
       {(repeats || []).map((r) => {
         const confirmed = r.status === 'confirmed';
@@ -115,4 +125,5 @@ export default function RepeatStatus({ student, repeats }) {
 RepeatStatus.propTypes = {
   student: PropTypes.object,
   repeats: PropTypes.array,
+  mustRepeat: PropTypes.array,
 };

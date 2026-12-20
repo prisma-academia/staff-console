@@ -56,7 +56,8 @@ export default function ResitsDue({ student, outstanding }) {
     queryFn: () => ResitApi.getStudent(studentId),
     enabled: canViewResits && Boolean(studentId) && outstanding.length > 0,
   });
-  const courses = data?.courses || [];
+  // Courses of a class the student must repeat are not resat (see RepeatStatus)
+  const courses = (data?.courses || []).filter((c) => !c.stopped);
   const registrable = courses.some((c) => c.canRegister);
 
   if (!outstanding.length) return null;

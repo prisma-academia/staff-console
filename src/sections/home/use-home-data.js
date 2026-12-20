@@ -82,6 +82,5 @@ export function homeAccess(check, checkAny) {
     courses: check(PERMISSIONS.VIEW_ASSESSMENT_SCORES),
     memos: check(PERMISSIONS.VIEW_MEMO),
     audit: check(PERMISSIONS.VIEW_AUDIT),
-    dashboard: check(PERMISSIONS.VIEW_DASHBOARD),
   };
 }

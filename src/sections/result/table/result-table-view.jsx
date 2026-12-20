@@ -633,7 +633,7 @@ export default function ResultTableView() {
                   }
                 />
               </Stack>
-              {/* Repeating the class: who reached the limit of finally failed courses this session */}
+              {/* Repeating the class: who reached the limit of failed courses this session */}
               {repeatSummary && (
                 <>
                   <Divider />
@@ -648,7 +648,7 @@ export default function ResultTableView() {
                     {repeatSummary.open > 0 && <Chip size="small" variant="outlined" label={`${repeatSummary.open} still open`} />}
                     <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 240 }}>
                       {scheme?.repeatRule?.enabled
-                        ? `${scheme.repeatRule.failThreshold} or more courses finally failed in the session, both semesters. Courses still to resit, publish or sit are not counted yet. Below that, a student who owes a course with no resit left can't move up.`
+                        ? `${scheme.repeatRule.failThreshold} or more published courses failed in the session, both semesters, means repeating the class: no resits until someone decides. Below that, failed courses are resat, and a student who owes one with no resit left can't move up.`
                         : 'The repeat rule is off for this programme now; earlier decisions still stand.'}
                     </Typography>
                     {permissions.repeat && undecided.length > 0 && (

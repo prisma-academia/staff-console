@@ -94,7 +94,7 @@ export default function GradingSchemeView() {
               </Tooltip>
             )}
             {row.repeatRule?.enabled && (
-              <Tooltip title={`Failing ${row.repeatRule.failThreshold ?? 3} or more courses in a session repeats the class`}>
+              <Tooltip title={`Failing ${row.repeatRule.failThreshold ?? 5} or more courses in a session repeats the class, with no resits`}>
                 <Chip size="small" color="info" variant="outlined" label="Repeat the class" />
               </Tooltip>
             )}

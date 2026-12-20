@@ -145,6 +145,12 @@ export function RepeatDialog({ open, students, classLevelId, sessionId, sessionN
                 <FormControlLabel value="waive" control={<Radio size="small" />} label="Let them move on anyway" />
               </RadioGroup>
             )}
+            {mayRepeat && !repeating && (
+              <Alert severity="info">
+                Their failed courses can be resat again: they can register, pay and have a resit score recorded. Letting
+                them move on does not pass any course.
+              </Alert>
+            )}
             {anyOwing && (
               <Alert severity="info">
                 They failed fewer courses than repeating the class needs, so they stay in this class until the course is
@@ -258,7 +264,7 @@ export function UndoRepeatDialog({ open, regNumber, decision, onClose, onDone })
           <Typography variant="body2">
             {decision?.status === 'confirmed'
               ? 'The student goes back to their earlier class and the old year counts again. Resit registrations that were cancelled stay cancelled.'
-              : "The student can't move up again until the courses they owe are settled or you decide again."}
+              : "The student can't move up again until the courses they owe are settled or you decide again. If they reached the repeat limit, their resits close too."}
           </Typography>
           <TextField
             label="Why is it undone?"

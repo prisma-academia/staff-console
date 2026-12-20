@@ -17,7 +17,7 @@ const useNavConfig = () => {
       title: 'Dashboard',
       path: '/dashboard',
       icon: <Iconify icon="eva:pie-chart-2-fill" width={24} />,
-      permission: PERMISSIONS.VIEW_DASHBOARD,
+      permission: PERMISSIONS.VIEW_ANALYTICS,
     },
     {
       title: 'Users',

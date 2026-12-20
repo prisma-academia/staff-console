@@ -250,6 +250,8 @@ export default function RevisionDialog({
       resitAlert = (
         <Alert severity="warning">Could not check whether this student may record a resit.</Alert>
       );
+    } else if (resit.stopped) {
+      resitAlert = <Alert severity="error">{resit.message}.</Alert>;
     } else if (resit.entitled) {
       resitAlert = (
         <Alert severity={resit.registration ? 'success' : 'info'}>

@@ -101,52 +101,64 @@ export const PERMISSION_CATEGORIES = [
       { id: 'view_session', label: 'View Session' },
     ],
   },
+  // ---- Exams & results, in the order the work is done. The shared start of the labels keeps
+  // them together, and lets a search for "exam" or "result" find all of them.
   {
-    // Ordered by the step each action belongs to: scores -> drafts -> approved -> published
-    label: 'Results — workflow',
-    description: 'Each step of turning scores into published results. Grant only the steps a person is responsible for.',
+    label: 'Exams & results: exam setup',
+    description: 'What each course is marked on, and how scores become grades.',
     permissions: [
-      { id: 'view_assessment_scores', label: '1. View score sheets', description: 'Open course score sheets (instructors always see their own courses)' },
-      { id: 'edit_assessment_scores', label: '1. Enter scores', description: 'Type and save continuous-assessment and exam scores' },
-      { id: 'build_result', label: '2. Open the broadsheet', description: 'Load the class result broadsheet for a sitting' },
-      { id: 'compute_result', label: '2. Compute drafts', description: 'Turn saved scores into draft results' },
-      { id: 'override_result', label: '2. Override a score', description: "Type a course total on the broadsheet instead of the computed one" },
+      { id: 'view_assessment', label: 'View assessments', description: "See every course's CA and exam setup" },
+      { id: 'add_assessment', label: 'Add assessments', description: 'Add a CA or exam to a course' },
+      { id: 'edit_assessment', label: 'Edit assessments', description: "Change a course's CA and exam weights and maximum scores" },
+      { id: 'delete_assessment', label: 'Delete assessments', description: 'Remove a CA or exam from a course' },
+      { id: 'view_grading_scheme', label: 'View grading schemes', description: 'Open Grading Schemes: grades, GPA, and the limit of failed courses that repeats the class' },
+      { id: 'add_grading_scheme', label: 'Add grading schemes', description: 'Create or duplicate a scheme. Also needs “View grading schemes”' },
+      { id: 'edit_grading_scheme', label: 'Edit grading schemes', description: 'Change a scheme, including the repeat limit. Also needs “View grading schemes”' },
+      { id: 'delete_grading_scheme', label: 'Delete grading schemes', description: 'Also needs “View grading schemes”' },
+    ],
+  },
+  {
+    label: 'Exams & results: from scores to published results',
+    description: 'Each step of turning exam scores into published results. Give a person only the steps they are responsible for.',
+    permissions: [
+      { id: 'view_assessment_scores', label: '1. View score sheets', description: 'Opens Assessments and the course score sheets (instructors only see their own courses)' },
+      { id: 'edit_assessment_scores', label: '1. Enter scores', description: 'Type and save CA and exam scores. Also needs “View score sheets”' },
+      { id: 'build_result', label: '2. Open the broadsheet', description: 'Opens Results and the class broadsheet. Every step below is done there' },
+      { id: 'compute_result', label: '2. Compute drafts', description: 'Turn saved scores into draft results. Also needs “Open the broadsheet”' },
+      { id: 'override_result', label: '2. Override a score', description: 'Type a course total on the broadsheet instead of the computed one' },
       { id: 'delete_result', label: '2. Delete drafts', description: 'Remove draft results (approved and published results are locked)' },
-      { id: 'approve_result', label: '3. Approve drafts', description: 'Lock complete drafts as approved' },
-      { id: 'publish_result', label: '4. Publish results', description: 'Release selected students or courses to the student portal' },
-      { id: 'reopen_result', label: 'Reopen for corrections', description: 'Send selected approved or published results back to draft, with a reason' },
-      { id: 'revise_result', label: 'Change a published score', description: 'Correct a published score or record a resit score without reopening; someone else approves it, and the old score is kept in the history' },
-      { id: 'decide_course_fail', label: 'Fail any course', description: "Decide that a student failed a course and why, e.g. malpractice (instructors can always do this for their own courses)" },
-      { id: 'approve_result_change', label: 'Approve changes to published results', description: 'Approve or reject corrections, resit scores and fail decisions that someone else asked for' },
-      { id: 'manage_repeat', label: 'Decide who repeats a class', description: 'Confirm or waive repeating for students who reached the limit of failed courses' },
+      { id: 'approve_result', label: '3. Approve drafts', description: 'Lock complete drafts as approved. Also needs “Open the broadsheet”' },
+      { id: 'publish_result', label: '4. Publish results', description: 'Release selected students or courses to the student portal. Also needs “Open the broadsheet”' },
+      { id: 'reopen_result', label: 'Reopen for corrections', description: 'Send approved or published results back to draft, with a reason' },
     ],
   },
   {
-    label: 'Resits',
-    description: 'Resit fees for failed courses and the students who registered for them.',
+    label: 'Exams & results: changes, failing and repeating',
+    description: 'What happens after results are locked. A published result only changes when a second person approves.',
     permissions: [
-      { id: 'view_resit', label: 'View resits', description: 'Resit prices and registrations' },
-      { id: 'manage_resit_price', label: 'Set resit prices', description: 'The default and per-session price of each course resit' },
-      { id: 'manage_resit', label: 'Manage registrations', description: 'Register a student for a resit, waive the fee or cancel a registration' },
+      { id: 'revise_result', label: 'Change a published score', description: 'Ask for a correction, or record a resit score. Recording resits also needs “View resits”' },
+      { id: 'approve_result_change', label: 'Approve changes', description: 'Approve or reject corrections, resit scores and fail decisions that someone else asked for' },
+      { id: 'decide_course_fail', label: 'Fail any course', description: 'Decide that a student failed a course and why, e.g. malpractice (instructors can always do this for their own courses)' },
+      { id: 'manage_repeat', label: 'Decide who repeats the class', description: 'For students who reached the limit of failed courses: confirm the repeat, or let them move on. Also needs “Open the broadsheet”, or “View Student” and “View results”' },
     ],
   },
   {
-    label: 'Results — records & reports',
+    label: 'Exams & results: resits',
+    description: 'Resit fees and registrations for failed courses, under Courses. Students at the repeat limit have no resits.',
+    permissions: [
+      { id: 'view_resit', label: 'View resits', description: 'Opens resit prices, registrations and score sheets under Courses' },
+      { id: 'manage_resit_price', label: 'Set resit prices', description: 'The default and per-session price of each resit. Also needs “View resits”' },
+      { id: 'manage_resit', label: 'Manage registrations', description: 'Register a student for a resit, waive the fee or cancel. Also needs “View resits”, and “View Student” to find them' },
+    ],
+  },
+  {
+    label: 'Exams & results: records & reports',
     permissions: [
       { id: 'view_result', label: 'View results', description: "Students' result records, GPA, transcripts and result slips" },
       { id: 'add_result', label: 'Add a single result', description: 'Create one result record directly (outside the broadsheet)' },
       { id: 'edit_result', label: 'Edit results', description: 'Change result records directly; also opens any course score sheet' },
       { id: 'export_result', label: 'Export results', description: 'Download result sheets as Excel or PDF' },
       { id: 'view_result_activity', label: 'View results activity log', description: 'See who computed, overrode, approved, published or reopened results' },
-    ],
-  },
-  {
-    label: 'Grading Scheme Management',
-    permissions: [
-      { id: 'add_grading_scheme', label: 'Add Grading Scheme' },
-      { id: 'edit_grading_scheme', label: 'Edit Grading Scheme' },
-      { id: 'delete_grading_scheme', label: 'Delete Grading Scheme' },
-      { id: 'view_grading_scheme', label: 'View Grading Scheme' },
     ],
   },
   {
@@ -179,9 +191,9 @@ export const PERMISSION_CATEGORIES = [
     ],
   },
   {
-    label: 'Analytics',
+    label: 'Dashboard & Analytics',
     permissions: [
-      { id: 'view_analytics', label: 'View Analytics' },
+      { id: 'view_analytics', label: 'View Dashboard & Analytics', description: 'Opens the Dashboard and the figures on the home page' },
     ],
   },
   {
@@ -226,24 +238,6 @@ export const PERMISSION_CATEGORIES = [
     permissions: [
       { id: 'view_audit', label: 'View Audit' },
       { id: 'delete_audit', label: 'Delete Audit' },
-    ],
-  },
-  {
-    label: 'Assessment Setup',
-    permissions: [
-      { id: 'add_assessment', label: 'Add Assessment' },
-      { id: 'edit_assessment', label: 'Edit Assessment', description: "A course's assessments, their weights and maximum scores" },
-      { id: 'delete_assessment', label: 'Delete Assessment' },
-      { id: 'view_assessment', label: 'View Assessment' },
-    ],
-  },
-  {
-    label: 'Score Management',
-    permissions: [
-      { id: 'add_score', label: 'Add Score' },
-      { id: 'edit_score', label: 'Edit Score' },
-      { id: 'delete_score', label: 'Delete Score' },
-      { id: 'view_score', label: 'View Score' },
     ],
   },
   {

@@ -207,7 +207,7 @@ export default function AcademicTab({ student }) {
   const scheme = summary?.gradingScheme;
   const semesters = useMemo(() => summary?.semesters || [], [summary]);
   const owed = summary?.outstanding || [];
-  const outstanding = owed.filter((c) => c.state !== 'failed');
+  const outstanding = owed.filter((c) => !['failed', 'must_repeat'].includes(c.state));
   const finallyFailed = owed.filter((c) => c.state === 'failed');
 
   // Each sitting shows its exam outcome; a per-session outcome (the same on every semester
@@ -392,7 +392,7 @@ export default function AcademicTab({ student }) {
               Provisional: some results are not published yet, so there is no class of award.
             </Typography>
           )}
-          <RepeatStatus student={student} repeats={summary.repeats} />
+          <RepeatStatus student={student} repeats={summary.repeats} mustRepeat={summary.mustRepeat} />
           <ResitsDue student={student} outstanding={outstanding} />
           {finallyFailed.length > 0 && (
             <Alert severity="error" sx={{ mt: 2 }}>

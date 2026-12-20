@@ -154,7 +154,7 @@ function outcomeExample(rule) {
 }
 
 // The repeat rule of a scheme that has none yet (as the API defaults it)
-const REPEAT_DEFAULTS = { enabled: false, failThreshold: 3, maxRepeats: '', label: 'Repeat the class', message: '' };
+const REPEAT_DEFAULTS = { enabled: false, failThreshold: 5, maxRepeats: '', label: 'Repeat the class', message: '' };
 
 const toRepeatValues = (rule) => ({
   enabled: Boolean(rule?.enabled),
@@ -185,11 +185,11 @@ function repeatExample(rule) {
   if (rule.failThreshold === '' || !validThreshold(threshold)) {
     return 'Enter how many failed courses make a student repeat (1 to 50).';
   }
-  const scored = threshold + 1;
-  const counted = `${threshold} ${threshold === 1 ? 'course is' : 'courses are'}`;
+  const courses = (n) => `${n} ${n === 1 ? 'course' : 'courses'}`;
+  const below = threshold > 1 ? `A student who fails ${threshold === 2 ? '1 course' : `1 to ${threshold - 1} courses`} in a session resits them. ` : '';
   const max = Number(rule.maxRepeats);
   const limit = validMaxRepeats(max) ? ` A student who has already repeated ${max === 1 ? 'once' : `${max} times`} can't repeat again.` : '';
-  return `Example: a student scores below the pass mark in ${scored} courses in a session, across both semesters. They resit first. They pass 1 resit, and a teacher decides the other ${counted} failed, each with a reason. That is ${threshold}, so the student must repeat the class. A low score nobody has decided on never counts.${limit}`;
+  return `${below}At ${courses(threshold)}, counting both semesters, there are no resits: the student must repeat the class once staff confirm it.${limit}`;
 }
 
 /** Form values -> API payload (numbers as numbers, weights as a list). */
@@ -838,10 +838,10 @@ export default function GradingSchemeEditor({ scheme, onBack, onSaved, onDuplica
                         <Box>
                           <Typography variant="subtitle1">Repeat the class</Typography>
                           <Typography variant="body2" color="text.secondary">
-                            Makes a student redo the whole class after failing too many courses in a session. Only courses a
-                            teacher decided are failed count, after the resit. Staff confirm each student before anything
-                            changes. A student who fails fewer, but still owes a course with no resit left, can&apos;t move
-                            up until staff allow it.
+                            Makes a student redo the whole class after failing too many courses in a session. Every published
+                            course they have not passed counts, and this comes before any resit: at the limit they can&apos;t
+                            register, pay for or be given a resit. Staff confirm each student, or let them move on with a
+                            reason, which opens their resits again.
                           </Typography>
                         </Box>
                         <FormControlLabel

@@ -51,6 +51,7 @@ const optionLabel = (student) =>
 /** Why a failed course can't be ticked, or null when it can. */
 const blockedReason = (course, session) => {
   if (course.registration) return null;
+  if (course.stopped) return 'Must repeat the class, no resit';
   if (!session) return 'No current session';
   if (course.price === null || course.price === undefined) return 'No resit price';
   if (!course.canRegister) return 'Not available';
@@ -312,6 +313,16 @@ export default function RegisterResitDialog({ open, onClose, onRegistered, initi
                   Registers in <strong>{detail.session.name}</strong>, the current session. Only
                   failed courses with a resit price can be registered.
                 </Typography>
+              )}
+
+              {courses.some((course) => course.stopped) && (
+                <Alert severity="error">
+                  {[...new Map(courses.filter((c) => c.stopped).map((c) => [c.stopped.session.id, c.stopped])).values()]
+                    .map((s) => `Failed ${s.failedCount} courses in ${s.session.name} (limit ${s.threshold}).`)
+                    .join(' ')}{' '}
+                  The student must repeat the class, so these courses can&apos;t be resat. To allow resits, let the
+                  student move on from the broadsheet or their own page.
+                </Alert>
               )}
 
               {renderCourses()}

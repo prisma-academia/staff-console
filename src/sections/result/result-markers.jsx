@@ -24,10 +24,10 @@ export const decisionText = (decision) =>
 /** "once", "2 times". */
 export const timesText = (n) => (n === 1 ? 'once' : `${n} times`);
 
-/** The courses that hold a student back, each with why: finally failed, or undecided after the resit deadline. */
+/** The courses that hold a student back, with why when there is more to it than a low score. */
 export const owedText = (repeat) =>
   [
-    ...(repeat?.failedCourses || []).map((c) => `${c.code} (${c.reasonLabel})`),
+    ...(repeat?.failedCourses || []).map((c) => (c.reason ? `${c.code} (${c.reasonLabel})` : c.code)),
     ...(repeat?.openCourses || []).filter((c) => c.why === 'undecided').map((c) => `${c.code} (resit deadline passed, no decision yet)`),
   ].join(', ');
 
@@ -46,7 +46,7 @@ export function repeatView(repeat) {
       label: 'Must repeat',
       color: 'error',
       variant: 'outlined',
-      tip: `Failed ${repeat.failedCount} courses (limit ${repeat.threshold}): ${owedText(repeat)}${
+      tip: `Failed ${repeat.failedCount} courses (limit ${repeat.threshold}), so no resits: ${owedText(repeat)}${
         repeat.limitReached ? `. Already repeated ${timesText(repeat.repeatsUsed)}, so can't repeat again` : ''
       }`,
     };
@@ -80,8 +80,11 @@ export const OUTCOME_COLORS = { pass: 'success', pass_co: 'warning', fail: 'erro
 export function outcomeLines(outcome) {
   if (!outcome) return [];
   const period = outcome.scope === 'session' ? 'session' : 'semester';
+  const count = `${outcome.failedCount} of ${outcome.courseCount} course${outcome.courseCount === 1 ? '' : 's'} failed`;
   const lines = [
-    `${outcome.failedCount} of ${outcome.courseCount} course${outcome.courseCount === 1 ? '' : 's'} failed · ${outcome.threshold} or more fails the ${period}`,
+    outcome.mustRepeat
+      ? `${count} here · reached the repeat limit for the session, so no resits`
+      : `${count} · ${outcome.threshold} or more fails the ${period}`,
   ];
   if (outcome.failedCourses?.length) lines.push(`Failed: ${outcome.failedCourses.join(', ')}`);
   if (outcome.message) lines.push(`Message to the student: ${outcome.message}`);

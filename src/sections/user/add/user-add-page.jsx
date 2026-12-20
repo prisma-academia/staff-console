@@ -215,7 +215,7 @@ export default function UserAddPage() {
                   p: 3,
                 }}
               >
-                <PermissionsTab formik={formik} editMode />
+                <PermissionsTab formik={formik} editMode isNew />
               </Box>
             </Grid>
           </Grid>
