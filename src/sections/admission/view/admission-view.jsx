@@ -36,12 +36,14 @@ import {
   deleteAdmission,
   exportAdmissions,
   validateAdmissionPayment,
+  resolveAdmissionPaymentReview,
 } from 'src/api/adminApplicationApi';
 
 import Iconify from 'src/components/iconify';
 import Can from 'src/components/permission/can';
 import { ExportMenu } from 'src/components/export';
 import { GenericTable } from 'src/components/generic-table';
+import PaymentReviewPanel from 'src/components/payment-review-panel';
 import { FilterChips, describeFilters, AdvancedFilterDrawer } from 'src/components/advanced-filter';
 
 import AddAdmission from '../add-admission';
@@ -164,6 +166,7 @@ export default function AdmissionPage() {
   const [modalObj, setModalObj] = useState(null);
   const [letterObj, setLetterObj] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [reviewRow, setReviewRow] = useState(null);
   const [validateConfirm, setValidateConfirm] = useState(null);
   const [validateReference, setValidateReference] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -274,6 +277,16 @@ export default function AdmissionPage() {
                 <Iconify icon="eva:file-text-fill" />
               </IconButton>
             </Tooltip>
+            {row.payment?.review?.reason && !row.payment.review.resolvedAt && (
+              <Can do={PERMISSIONS.EDIT_ADMISSION}>
+                <Button color="warning" size="small" onClick={(e) => {
+                  e.stopPropagation();
+                  setReviewRow(row);
+                }}>
+                  Review transfer
+                </Button>
+              </Can>
+            )}
             {!(row.status === 'accepted' && row.payment?.paid) && (
               <Can do={PERMISSIONS.EDIT_ADMISSION}>
                 <Tooltip title="Validate acceptance payment">
@@ -496,6 +509,33 @@ export default function AdmissionPage() {
         </DialogActions>
       </Dialog>
 
+      <Dialog open={Boolean(reviewRow)} onClose={() => setReviewRow(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Acceptance fee for {reviewRow?.number}</DialogTitle>
+        <DialogContent>
+          {reviewRow && (
+            <PaymentReviewPanel
+              key={reviewRow._id}
+              review={reviewRow.payment.review}
+              expectedKobo={reviewRow.payment.transfer?.amountKobo}
+              onResolve={async (body) => {
+                try {
+                  await resolveAdmissionPaymentReview(reviewRow._id, body);
+                  setReviewRow(null);
+                  enqueueSnackbar('Review closed', { variant: 'success' });
+                } catch (err) {
+                  enqueueSnackbar(err?.message || 'Could not close the review', { variant: 'error' });
+                } finally {
+                  queryClient.invalidateQueries({ queryKey: ['admissions'] });
+                }
+              }}
+            />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setReviewRow(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
+
       <Dialog open={Boolean(validateConfirm)} onClose={closeValidate} fullWidth maxWidth="xs">
         <DialogTitle>Validate Acceptance Payment</DialogTitle>
         <DialogContent>
@@ -514,13 +554,15 @@ export default function AdmissionPage() {
                 from the applicant&apos;s receipt below.
               </Typography>
             )}
-            <TextField
-              label="Paystack reference (optional override)"
-              size="small"
-              fullWidth
-              value={validateReference}
-              onChange={(e) => setValidateReference(e.target.value)}
-            />
+            {validateConfirm?.payment?.provider !== 'yusr' && (
+              <TextField
+                label="Paystack reference (optional override)"
+                size="small"
+                fullWidth
+                value={validateReference}
+                onChange={(e) => setValidateReference(e.target.value)}
+              />
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>

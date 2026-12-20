@@ -215,7 +215,6 @@ export default function PaymentsTab({ student }) {
     initializePayment({
       studentId: student._id,
       feeId: selectedFeeId,
-      gateway: 'Paystack',
     });
   };
 
@@ -519,7 +518,7 @@ export default function PaymentsTab({ student }) {
         <DialogTitle>Create payment</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Select a fee to initialize payment. You will be redirected to the payment gateway to complete the transaction.
+            Select a fee to see payment instructions.
           </Typography>
           <FormControl fullWidth size="small" sx={{ mt: 1 }}>
             <InputLabel id="create-payment-fee-label">Fee</InputLabel>
@@ -560,7 +559,7 @@ export default function PaymentsTab({ student }) {
           title="Bank transfer"
           label={transfer.label}
           initialView={transfer.initialView}
-          issue={() => paymentApi.initializePaymentForStudent({ studentId: student._id, feeId: transfer.feeId, gateway: 'Paystack' })}
+          issue={() => paymentApi.initializePaymentForStudent({ studentId: student._id, feeId: transfer.feeId })}
           status={(view) => paymentApi.transferStatus(view?.paymentId || transfer.initialView.paymentId)}
           onPaid={() => {
             queryClient.invalidateQueries({ queryKey: ['payments'] });

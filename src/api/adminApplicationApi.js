@@ -179,8 +179,8 @@ export const validateApplicationPayment = async (id) => {
 
 const ONBOARD_PERMISSION = 'onboard_applicant';
 
-const staffPost = async (path, body = {}) => {
-  await apiClient.get(`user/can/${ONBOARD_PERMISSION}`);
+const staffPost = async (path, body = {}, permission = ONBOARD_PERMISSION) => {
+  await apiClient.get(`user/can/${permission}`);
   const { token } = useAuthStore.getState();
   const base = getBaseUrl();
   const pathStr = path.startsWith('/') ? path.slice(1) : path;
@@ -201,12 +201,12 @@ export const sendApplicationPaymentLink = async (id) => staffPost(`onboard/${id}
 // --- Bank transfer (Yusr): these return the modal's view (result.data) ---
 
 /** Show (or issue) the application-fee account for an application. */
-export const applicationBankTransfer = async (id) => (await adminPost(`application/${id}/bank-transfer`)).data;
+export const applicationBankTransfer = async (id) => (await staffPost(`application/${id}/bank-transfer`)).data;
 export const applicationPaymentStatus = async (id) => (await adminGet(`application/${id}/payment-status`)).data;
 export const resolveApplicationPaymentReview = async (id, body) =>
-  adminPost(`application/${id}/resolve-payment-review`, body);
+  staffPost(`application/${id}/resolve-payment-review`, body, 'edit_application');
 export const resolveAdmissionPaymentReview = async (id, body) =>
-  adminPost(`admission/${id}/resolve-payment-review`, body);
+  staffPost(`admission/${id}/resolve-payment-review`, body, 'edit_admission');
 
 /** Re-send the "set your password" invite for a staff-onboarded applicant. */
 export const resendApplicantInvite = async (id) => staffPost(`onboard/${id}/resend-invite`);

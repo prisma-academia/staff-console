@@ -293,7 +293,7 @@ export default function NewPaymentWizard() {
     if (list.length === 0) {
       return (
         <Alert severity="warning">
-          No eligible students for this fee (targeting, active status, email on file, or all have
+          No eligible students for this fee (targeting, active status, or all have
           completed this fee).
         </Alert>
       );
@@ -343,8 +343,7 @@ export default function NewPaymentWizard() {
             New payment
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Enter fee, student, and gateway on the first step, review on the second, then confirm to open
-            checkout in a new tab.
+            Choose a fee and student, review the details, then confirm to open payment instructions.
           </Typography>
         </Box>
 
@@ -481,7 +480,7 @@ export default function NewPaymentWizard() {
               </FormControl>
               {!feeGatewayOptions.some((g) => IMPLEMENTED_GATEWAYS.has(g)) && (
                 <Alert severity="error">
-                  This fee has no supported payment gateway. Add Paystack to the fee or contact an
+                  This fee has no supported payment gateway. Enable the school&apos;s payment provider for this fee or contact an
                   administrator.
                 </Alert>
               )}

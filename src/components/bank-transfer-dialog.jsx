@@ -17,7 +17,6 @@ import { copyText, useLeaveGuard, useTransferSession } from 'src/lib/transfer-ch
 import {
   amountForCopy,
   formatCountdown,
-  groupAccountNumber,
   formatNairaFromKobo,
 } from 'src/lib/transfer-checkout';
 
@@ -223,12 +222,12 @@ export default function BankTransferDialog({ storageKey, title, label, initialVi
               <Divider />
               <Detail
                 label="Account number"
-                value={groupAccountNumber(t.accountNumber)}
+                value={t.accountNumber}
                 big
                 copy={expired ? null : t.accountNumber}
               />
               <Divider />
-              <Detail label="Account name" value={t.accountName} />
+              <Detail label="Account name" value={t.accountName} copy={expired ? null : t.accountName} />
               <Divider />
               <Detail
                 label={underpaid ? 'Amount left to send' : 'Amount'}
@@ -283,7 +282,7 @@ function Detail({ label, value, big, copy }) {
         </Typography>
         <Typography
           variant={big ? 'h5' : 'subtitle2'}
-          sx={{ fontVariantNumeric: 'tabular-nums', wordBreak: 'break-word' }}
+          sx={{ fontVariantNumeric: 'tabular-nums', wordBreak: 'break-word', whiteSpace: 'pre-wrap', textTransform: 'none' }}
         >
           {value}
         </Typography>

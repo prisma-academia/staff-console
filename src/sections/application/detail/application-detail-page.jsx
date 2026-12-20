@@ -266,19 +266,21 @@ export default function ApplicationDetailPage() {
             </Stack>
           </Box>
 
-          <PaymentReviewPanel
-            review={application.payment?.review}
-            expectedKobo={application.payment?.transfer?.amountKobo}
-            onResolve={async (body) => {
-              try {
-                await resolveApplicationPaymentReview(id, body);
-                queryClient.invalidateQueries({ queryKey: ['application', id] });
-                enqueueSnackbar('Review closed', { variant: 'success' });
-              } catch (err) {
-                enqueueSnackbar(err?.message || 'Could not close the review', { variant: 'error' });
-              }
-            }}
-          />
+          <Can do={PERMISSIONS.EDIT_APPLICATION}>
+            <PaymentReviewPanel
+              review={application.payment?.review}
+              expectedKobo={application.payment?.transfer?.amountKobo}
+              onResolve={async (body) => {
+                try {
+                  await resolveApplicationPaymentReview(id, body);
+                  queryClient.invalidateQueries({ queryKey: ['application', id] });
+                  enqueueSnackbar('Review closed', { variant: 'success' });
+                } catch (err) {
+                  enqueueSnackbar(err?.message || 'Could not close the review', { variant: 'error' });
+                }
+              }}
+            />
+          </Can>
 
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 'bold' }}>
