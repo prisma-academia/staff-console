@@ -32,6 +32,13 @@ import useNavConfig from './config-navigation';
 
 const APPLICATION_GROUP_PATHS = ['/application', '/admission', '/studio/admissions/admission-letter', '/application/sessions', '/application/programmes', '/application/analytics'];
 
+/** The nav group to keep open on this path. */
+const groupFor = (pathname) => {
+  if (APPLICATION_GROUP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return 'Applications & admissions';
+  if (pathname === '/lms' || pathname.startsWith('/lms/')) return 'LMS';
+  return null;
+};
+
 export default function Nav({ openNav, onCloseNav }) {
   const pathname = usePathname();
   const navConfig = useNavConfig();
@@ -39,11 +46,7 @@ export default function Nav({ openNav, onCloseNav }) {
 
   const upLg = useResponsive('up', 'lg');
 
-  const [openGroup, setOpenGroup] = useState(() =>
-    APPLICATION_GROUP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
-      ? 'Applications & admissions'
-      : null
-  );
+  const [openGroup, setOpenGroup] = useState(() => groupFor(pathname));
 
   useEffect(() => {
     if (openNav) {
@@ -53,8 +56,9 @@ export default function Nav({ openNav, onCloseNav }) {
   }, [pathname]);
 
   useEffect(() => {
-    if (APPLICATION_GROUP_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-      setOpenGroup('Applications & admissions');
+    const group = groupFor(pathname);
+    if (group) {
+      setOpenGroup(group);
     }
   }, [pathname]);
 

@@ -1,0 +1,12 @@
+export { default as LmsExamsView } from './lms-exams-view';
+export { default as LmsCourseView } from './lms-course-view';
+export { default as LmsCoursesView } from './lms-courses-view';
+export { default as LmsCohortsView } from './lms-cohorts-view';
+export { default as LmsLearnerView } from './lms-learner-view';
+export { default as LmsAcademyView } from './lms-academy-view';
+export { default as LmsOverviewView } from './lms-overview-view';
+export { default as LmsLearnersView } from './lms-learners-view';
+export { default as LmsMessagesView } from './lms-messages-view';
+export { default as LmsSettingsView } from './lms-settings-view';
+export { default as LmsCertificatesView } from './lms-certificates-view';
+export { default as LmsCompetenciesView } from './lms-competencies-view';

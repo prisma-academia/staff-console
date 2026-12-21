@@ -25,6 +25,7 @@ const StudentIntakePage = lazy(() => import('src/pages/student-intake'));
 const StudentDetailPage = lazy(() => import('src/sections/student/detail/student-detail-page'));
 const SettingsPage = lazy(() => import('src/pages/settings'));
 const AppSettingsPage = lazy(() => import('src/pages/app-settings'));
+const LmsPage = lazy(() => import('src/pages/lms'));
 const LoginPage = lazy(() => import('src/pages/login'));
 const ProgramPage = lazy(() => import('src/pages/program'));
 const PaymentPage = lazy(() => import('src/pages/payment'));
@@ -430,6 +431,102 @@ export default function Router() {
           element: (
             <PrivateRoute>
               <SettingsPage />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="overview" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/courses',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="courses" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/courses/:courseId',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="course" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/learners',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="learners" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/learners/:learnerId',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="learner" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/competencies',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="competencies" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/cohorts',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="cohorts" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/messages',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="messages" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/certificates',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="certificates" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/exams',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="exams" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/settings',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="settings" />
+            </PrivateRoute>
+          ),
+        },
+        {
+          path: 'lms/academy',
+          element: (
+            <PrivateRoute>
+              <LmsPage view="academy" />
             </PrivateRoute>
           ),
         },

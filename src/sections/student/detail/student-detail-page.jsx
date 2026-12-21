@@ -23,6 +23,7 @@ import {
   LinearProgress,
 } from '@mui/material';
 
+import { usePermissions } from 'src/utils/permissions';
 import { toProgrammeOptions } from 'src/utils/format-programme';
 import { toDateOnlyInputValue } from 'src/utils/format-date-only';
 
@@ -33,6 +34,9 @@ import { AuditApi, StudentApi, programApi, classLevelApi } from 'src/api';
 import Iconify from 'src/components/iconify';
 import Can from 'src/components/permission/can';
 
+import { useLmsStatus } from 'src/sections/lms/hooks';
+
+import LmsTab from './tabs/lms-tab';
 import TabPanel from './tabs/tab-panel';
 import ProfileTab from './tabs/profile-tab';
 import MedicalTab from './tabs/medical-tab';
@@ -98,6 +102,9 @@ export default function StudentDetailPage() {
   const { enqueueSnackbar } = useSnackbar();
 
   const [tabValue, setTabValue] = useState(0);
+  const lmsStatus = useLmsStatus();
+  const { checkAny: canAny } = usePermissions();
+  const showLms = Boolean(lmsStatus.data?.enabled) && canAny([PERMISSIONS.VIEW_LMS, PERMISSIONS.MANAGE_LMS]);
   const [editMode, setEditMode] = useState(false);
 
   const { data: student, isLoading, isError } = useQuery({
@@ -438,6 +445,7 @@ export default function StudentDetailPage() {
                 iconPosition="start"
                 {...a11yProps(4)}
               />
+              {showLms && <Tab label="LMS" icon={<Iconify icon="solar:square-academic-cap-bold" />} iconPosition="start" {...a11yProps(5)} />}
             </Tabs>
           </Box>
 
@@ -479,6 +487,11 @@ export default function StudentDetailPage() {
                 }}
               />
             </TabPanel>
+            {showLms && (
+              <TabPanel value={tabValue} index={5}>
+                <LmsTab studentId={id} />
+              </TabPanel>
+            )}
           </Box>
         </Box>
       </Container>

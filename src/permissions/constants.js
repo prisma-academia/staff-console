@@ -109,6 +109,10 @@ export const PERMISSIONS = {
 
   VIEW_ANALYTICS: 'view_analytics',
 
+  VIEW_LMS: 'view_lms',
+  MANAGE_LMS: 'manage_lms',
+  CONFIGURE_LMS: 'configure_lms',
+
   ADD_USER: 'add_user',
   EDIT_USER: 'edit_user',
   DELETE_USER: 'delete_user',

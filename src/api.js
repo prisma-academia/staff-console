@@ -503,6 +503,76 @@ export const SettingsApi = {
   resetSettings: () => apiClient.post('settings/reset'),
 };
 
+const withQuery = (path, params = {}) => {
+  const qs = buildQueryString(params);
+  return qs ? `${path}?${qs}` : path;
+};
+
+/**
+ * PrismaLMS module. The core API holds the school's PrismaLMS key and proxies it.
+ * Lists come back whole ({ data, meta: { nextCursor, hasMore } }) so pages can page by cursor.
+ */
+export const LmsApi = {
+  status: () => apiClient.get('lms/status'),
+  getConfig: () => apiClient.get('lms/config'),
+  updateConfig: (data) => apiClient.put('lms/config', data),
+  testConnection: () => apiClient.post('lms/config/test', {}),
+
+  // The academy in PrismaLMS: profile, global settings, modules, tutor, branding.
+  academy: () => apiClient.get('lms/academy'),
+  updateAcademy: (data) => apiClient.patch('lms/academy', data),
+  useSchoolLogo: () => apiClient.post('lms/academy/logo/from-school', {}),
+  removeFavicon: () => apiClient.delete('lms/academy/favicon'),
+  uploadAcademyImage: async (kind, file) => {
+    const { token } = useAuthStore.getState();
+    const apiVersion = config.apiVersion.startsWith('/') ? config.apiVersion : `/${config.apiVersion}`;
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await fetch(`${config.baseUrl}${apiVersion}/lms/academy/${kind}`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) {
+      const error = new Error(result.message || 'The image could not be uploaded.');
+      error.status = response.status;
+      throw error;
+    }
+    return result.data;
+  },
+
+  overview: (params) => apiClient.get(withQuery('lms/analytics/overview', params)),
+  courses: (params) => createRequestFullResult(withQuery('lms/analytics/courses', params)),
+  course: (id, params) => apiClient.get(withQuery(`lms/analytics/courses/${encodeURIComponent(id)}`, params)),
+  learners: (params) => createRequestFullResult(withQuery('lms/analytics/learners', params)),
+  learner: (id, params) => apiClient.get(withQuery(`lms/analytics/learners/${encodeURIComponent(id)}`, params)),
+  competencies: (params) => apiClient.get(withQuery('lms/analytics/competencies', params)),
+  progress: (enrollmentId) => apiClient.get(`lms/enrollments/${encodeURIComponent(enrollmentId)}/progress`),
+  enrollments: (params) => createRequestFullResult(withQuery('lms/enrollments', params)),
+
+  courseList: (params) => createRequestFullResult(withQuery('lms/courses', params)),
+  programmes: (params) => createRequestFullResult(withQuery('lms/programmes', params)),
+  groups: (params) => createRequestFullResult(withQuery('lms/groups', params)),
+  certificates: (params) => createRequestFullResult(withQuery('lms/certificates', params)),
+  verifyCertificate: (serial) => apiClient.get(`lms/certificates/verify/${encodeURIComponent(serial)}`),
+  exams: (params) => createRequestFullResult(withQuery('lms/exams', params)),
+  examAttempts: (id, params) => createRequestFullResult(withQuery(`lms/exams/${encodeURIComponent(id)}/attempts`, params)),
+
+  student: (studentId, params) => apiClient.get(withQuery(`lms/students/${studentId}`, params)),
+  studentAction: (studentId, action) => apiClient.post(`lms/students/${studentId}/${action}`, {}),
+
+  cohorts: () => apiClient.get('lms/cohorts'),
+  saveCohort: (data) => apiClient.put('lms/cohorts', data),
+  removeCohort: (id) => apiClient.delete(`lms/cohorts/${id}`),
+  enrolCohort: (id, data) => apiClient.post(`lms/cohorts/${id}/enrol`, data),
+  startSync: (data) => apiClient.post('lms/sync', data),
+  jobs: () => apiClient.get('lms/sync'),
+  job: (id) => apiClient.get(`lms/sync/${id}`),
+
+  sendMessage: (data) => apiClient.post('lms/messages', data),
+};
+
 const buildQueryString = (params) => {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {

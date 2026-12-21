@@ -197,6 +197,14 @@ export const PERMISSION_CATEGORIES = [
     ],
   },
   {
+    label: 'LMS (PrismaLMS)',
+    permissions: [
+      { id: 'view_lms', label: 'View LMS analytics', description: 'Learning analytics, courses, learners, certificates and exams' },
+      { id: 'manage_lms', label: 'Manage LMS learners', description: 'Sync students, cohort groups, enrolment, suspend learners and send announcements' },
+      { id: 'configure_lms', label: 'Configure LMS', description: 'Switch the module on and set the PrismaLMS API key' },
+    ],
+  },
+  {
     label: 'User Management',
     permissions: [
       { id: 'add_user', label: 'Add User' },

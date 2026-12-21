@@ -4,7 +4,14 @@ import { PERMISSIONS } from 'src/permissions/constants';
 
 import Iconify from 'src/components/iconify';
 
+import { useLmsStatus } from 'src/sections/lms/hooks';
+
+const VIEW_LMS_ANY = [PERMISSIONS.VIEW_LMS, PERMISSIONS.MANAGE_LMS, PERMISSIONS.CONFIGURE_LMS];
+
 const useNavConfig = () => {
+  // The LMS pages appear once the module is on; its settings page always does, for configurators.
+  const lmsOn = Boolean(useLmsStatus().data?.enabled);
+
   const navConfig = useMemo(() => [
     {
       title: 'Home',
@@ -190,6 +197,80 @@ const useNavConfig = () => {
       permission: PERMISSIONS.VIEW_DOC_STUDIO,
     },
     {
+      title: 'LMS',
+      icon: <Iconify icon="solar:square-academic-cap-bold-duotone" width={24} />,
+      children: [
+        {
+          title: 'Learning overview',
+          path: '/lms',
+          icon: <Iconify icon="solar:chart-square-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'Courses',
+          path: '/lms/courses',
+          icon: <Iconify icon="solar:book-2-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'Learners',
+          path: '/lms/learners',
+          icon: <Iconify icon="solar:users-group-rounded-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'Competencies',
+          path: '/lms/competencies',
+          icon: <Iconify icon="solar:target-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'Cohorts & sync',
+          path: '/lms/cohorts',
+          icon: <Iconify icon="solar:link-round-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'Announcements',
+          path: '/lms/messages',
+          icon: <Iconify icon="solar:chat-round-dots-bold-duotone" width={24} />,
+          permission: PERMISSIONS.MANAGE_LMS,
+          module: 'lms',
+        },
+        {
+          title: 'Certificates',
+          path: '/lms/certificates',
+          icon: <Iconify icon="solar:medal-ribbons-star-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'Exams',
+          path: '/lms/exams',
+          icon: <Iconify icon="solar:document-text-bold-duotone" width={24} />,
+          anyOf: VIEW_LMS_ANY,
+          module: 'lms',
+        },
+        {
+          title: 'LMS settings',
+          path: '/lms/settings',
+          icon: <Iconify icon="solar:settings-bold-duotone" width={24} />,
+          permission: PERMISSIONS.CONFIGURE_LMS,
+        },
+        {
+          title: 'Academy settings',
+          path: '/lms/academy',
+          icon: <Iconify icon="solar:widget-5-bold-duotone" width={24} />,
+          permission: PERMISSIONS.CONFIGURE_LMS,
+        },
+      ].filter((item) => lmsOn || item.module !== 'lms'),
+    },
+    {
       title: 'Mail',
       icon: <Iconify icon="solar:inbox-bold-duotone" width={24} />,
       children: [
@@ -207,7 +288,7 @@ const useNavConfig = () => {
         },
       ],
     },
-  ], []);
+  ], [lmsOn]);
 
   return navConfig;
 };
