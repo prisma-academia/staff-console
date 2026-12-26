@@ -22,6 +22,7 @@ import {
 
 import useServerTable from 'src/hooks/use-server-table';
 
+import {PopupManager} from 'src/portal-tools';
 import { PERMISSIONS } from 'src/permissions/constants';
 
 import Label from 'src/components/label';
@@ -161,7 +162,7 @@ export default function MemoPage() {
   ];
 
   return (
-    <Container maxWidth="xl">
+    <Container maxWidth="xl"><PopupManager/>
       <Box sx={{ pb: 5, pt: 4 }}>
         <Box
           sx={{

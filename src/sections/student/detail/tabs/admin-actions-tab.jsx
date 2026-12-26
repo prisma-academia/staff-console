@@ -25,6 +25,7 @@ import {
 } from '@mui/material';
 
 import { StudentApi } from 'src/api';
+import {Access} from 'src/portal-tools';
 import { PERMISSIONS } from 'src/permissions/constants';
 
 import Iconify from 'src/components/iconify';
@@ -185,6 +186,7 @@ export default function AdminActionsTab({
         Admin Actions
       </Typography>
 
+      <Access studentId={studentId}/>
       <Grid container spacing={3}>
         {/* Reset Password */}
         <Grid item xs={12} md={6}>
