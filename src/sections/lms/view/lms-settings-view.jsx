@@ -59,6 +59,8 @@ export default function LmsSettingsView() {
   const queryClient = useQueryClient();
   const config = useQuery({ queryKey: ['lms', 'config'], queryFn: LmsApi.getConfig });
   const c = config.data;
+  const [secret, setSecret] = useState('');
+  const health = useQuery({ queryKey: ['lms', 'webhook'], queryFn: LmsApi.webhookStatus, refetchInterval: 30000 });
 
   const [form, setForm] = useState(null);
   const [apiKey, setApiKey] = useState('');
@@ -88,6 +90,8 @@ export default function LmsSettingsView() {
     onSuccess: (data) => {
       enqueueSnackbar('LMS settings saved', { variant: 'success' });
       setApiKey('');
+      setSecret('');
+      health.refetch();
       if (data.test) setTest(data.test);
       refreshAll();
     },
@@ -105,6 +109,7 @@ export default function LmsSettingsView() {
 
   const submit = () =>
     save.mutate({
+      ...(secret.trim() ? { webhookSecret: secret.trim() } : {}),
       enabled: form.enabled,
       baseUrl: form.baseUrl,
       academyUrl: form.academyUrl,
@@ -162,7 +167,7 @@ export default function LmsSettingsView() {
               />
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                 <TextField fullWidth label="API address" value={form.baseUrl} onChange={set('baseUrl')} helperText="Usually https://prismalms.com/api/v1" />
-                <TextField fullWidth label="Academy site" value={form.academyUrl} onChange={set('academyUrl')} helperText="Filled in by Test connection, e.g. https://ubggroup.prismalms.com" />
+                <TextField fullWidth label="Academy site" value={form.academyUrl} onChange={set('academyUrl')} helperText="Filled in by Test connection, e.g. https://abnacnm.prismalms.com" />
               </Stack>
             </Stack>
           </Card>
@@ -195,6 +200,23 @@ export default function LmsSettingsView() {
             </Stack>
           </Card>
 
+          <Stack spacing={2}>
+            <Typography variant="h6">Signed webhooks</Typography>
+            <TextField label="Callback URL" value={c.webhookUrl || ''} InputProps={{ readOnly: true }}
+              onFocus={(e) => e.target.select()} helperText="Register this address in PrismaLMS under Developers, then paste the signing secret below." />
+            <Button onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(c.webhookUrl);
+                enqueueSnackbar('Callback URL copied');
+              } catch { enqueueSnackbar('Select the callback address and copy it manually.'); }
+            }}>Copy callback URL</Button>
+            <TextField type="password" autoComplete="new-password" label={c.webhookConfigured ? 'Replace signing secret' : 'Signing secret'}
+              value={secret} placeholder={c.webhookConfigured ? '********' : 'whsec_...'} onChange={e => setSecret(e.target.value)} />
+            <Alert severity={health.error || health.data?.failed ? 'warning' : 'info'}>
+              {health.error ? health.error.message : health.data?.last ? 'Last delivery (' + health.data.type + ') ' + new Date(health.data.last).toLocaleString() : 'No successful delivery recorded.'}
+              {health.data?.failed ? ' Failed deliveries awaiting retry: ' + health.data.failed : ''}
+            </Alert>
+          </Stack>
           {save.error && <Alert severity="error">{save.error.message}</Alert>}
           <Stack direction="row" spacing={2} justifyContent="flex-end">
             <LoadingButton variant="outlined" loading={testIt.isPending} disabled={!c.configured} onClick={() => testIt.mutate()} startIcon={<Iconify icon="solar:plug-circle-bold" />}>

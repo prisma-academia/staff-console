@@ -2,6 +2,8 @@ import PropTypes from 'prop-types';
 import { useSnackbar } from 'notistack';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
+import Autocomplete from '@mui/material/Autocomplete';
+import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
@@ -32,6 +34,33 @@ export default function LmsTab({ studentId }) {
   const canManage = check(PERMISSIONS.MANAGE_LMS);
 
   const record = useQuery({ queryKey: ['lms', 'student', studentId], queryFn: () => LmsApi.student(studentId) });
+  const enrolled = useQuery({
+    queryKey: ['lms', 'enrolled', studentId],
+    enabled: Boolean(record.data?.linked),
+    queryFn: () => LmsApi.enrollmentsFor(studentId),
+  });
+  const catalogue = useQuery({
+    queryKey: ['lms', 'published-catalogue'],
+    enabled: canManage && Boolean(record.data?.linked),
+    queryFn: async () => {
+      const rows = [];
+      let cursor;
+      do {
+        const page = await LmsApi.courseList({ status: 'PUBLISHED', limit: 100, cursor });
+        rows.push(...page.data);
+        cursor = page.meta?.nextCursor;
+      } while (cursor);
+      return rows;
+    },
+  });
+  const change = useMutation({
+    mutationFn: ({ courseId, remove }) => remove ? LmsApi.removeCourse(studentId, remove) : LmsApi.addCourse(studentId, courseId),
+    onSuccess: () => {
+      enqueueSnackbar('Course enrolments updated', { variant: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['lms'] });
+    },
+    onError: error => enqueueSnackbar(error.message, { variant: 'error' }),
+  });
   const act = useMutation({
     mutationFn: (action) => LmsApi.studentAction(studentId, action),
     onSuccess: (_, action) => {
@@ -66,6 +95,33 @@ export default function LmsTab({ studentId }) {
 
   return (
     <Stack spacing={3}>
+      <Stack spacing={1.5} sx={{ order: 1 }}>
+        <Typography variant="h6">Course enrolments</Typography>
+        {(enrolled.error || catalogue.error) && <Alert severity="warning">{(enrolled.error || catalogue.error).message}</Alert>}
+        {canManage && <Autocomplete
+          value={null}
+          disabled={change.isPending || !enrolled.data}
+          loading={catalogue.isLoading}
+          options={(catalogue.data || []).filter(c => !enrolled.data?.some(row => row.courseId === c.id))}
+          getOptionLabel={c => c.title}
+          onChange={(_, c) => {
+            if (c && window.confirm('Enrol this student in ' + c.title + '?')) change.mutate({ courseId: c.id });
+          }}
+          renderInput={params => <TextField {...params} label="Search courses to enrol" />}
+        />}
+        {enrolled.data?.map(row => {
+          const title = courses.find(c => c.courseId === row.courseId)?.title || catalogue.data?.find(c => c.id === row.courseId)?.title || row.courseId;
+          return (
+            <Stack key={row.id} direction="row" alignItems="center" spacing={1}>
+              <Typography sx={{ flexGrow: 1 }}>{title} ({row.progressPercent}%) {row.automatic && ' ? Automatic'}</Typography>
+              {canManage && <Button color="error" disabled={change.isPending} onClick={() => {
+                const warning = row.automatic ? ' The cohort will enrol this student again on sign-in.' : '';
+                if (window.confirm('Remove from ' + title + '? This permanently deletes course progress.' + warning)) change.mutate({ remove: row.id });
+              }}>Remove</Button>}
+            </Stack>
+          );
+        })}
+      </Stack>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
         <Box sx={{ flexGrow: 1 }}>
           <Stack direction="row" spacing={1} alignItems="center">
