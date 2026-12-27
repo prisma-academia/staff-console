@@ -1,7 +1,4 @@
-import portal from './portal.json';
-
 export const PERMISSION_CATEGORIES = [
-  ...portal,
   {
     label: 'Student Management',
     permissions: [

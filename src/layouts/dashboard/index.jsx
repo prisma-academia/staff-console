@@ -3,8 +3,6 @@ import PropTypes from 'prop-types';
 
 import Box from '@mui/material/Box';
 
-import Announcements from 'src/announcements';
-
 import Nav from './nav';
 import Main from './main';
 import Header from './header';
@@ -25,7 +23,7 @@ export default function DashboardLayout({ children }) {
       >
         <Nav openNav={openNav} onCloseNav={() => setOpenNav(false)} />
 
-        <Main><Announcements/>{children}</Main>
+        <Main>{children}</Main>
       </Box>
     </>
   );
