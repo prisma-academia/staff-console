@@ -1,4 +1,6 @@
 export const PERMISSIONS = {
+  LOGIN_AS_STUDENT: 'login_as_student',
+  VIEW_STUDENT_LOGIN_HISTORY: 'view_student_login_history',
   ADD_STUDENT: 'add_student',
   EDIT_STUDENT: 'edit_student',
   DELETE_STUDENT: 'delete_student',

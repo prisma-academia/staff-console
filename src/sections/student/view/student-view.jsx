@@ -33,6 +33,7 @@ import { GenericTable } from 'src/components/generic-table';
 import { FilterChips, describeFilters, AdvancedFilterDrawer } from 'src/components/advanced-filter';
 
 import { StudentBulkActionsModal } from '../bulk-actions';
+import { StudentLogin, StudentLoginHistory } from '../student-sso';
 import { StudentApi, programApi, classLevelApi } from '../../../api';
 
 const STATUS_OPTIONS = [
@@ -223,6 +224,7 @@ export default function StudentView() {
         ...column,
         renderCell: (row) => (
           <Stack direction="row" spacing={1}>
+            <StudentLogin student={row} />
             <IconButton
               color="primary"
               size="small"
@@ -302,6 +304,7 @@ export default function StudentView() {
                 Bulk Operations
               </Button>
             )}
+            <StudentLoginHistory />
             <ExportMenu
               title="Students"
               fileBase="students"

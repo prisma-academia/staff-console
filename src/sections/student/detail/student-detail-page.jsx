@@ -40,6 +40,7 @@ import LmsTab from './tabs/lms-tab';
 import TabPanel from './tabs/tab-panel';
 import ProfileTab from './tabs/profile-tab';
 import MedicalTab from './tabs/medical-tab';
+import { StudentLogin } from '../student-sso';
 import AcademicTab from './tabs/academic-tab';
 import PaymentsTab from './tabs/payments-tab';
 import AdminActionsTab from './tabs/admin-actions-tab';
@@ -379,6 +380,7 @@ export default function StudentDetailPage() {
                 </Box>
               </Stack>
               <Stack direction="row" spacing={2}>
+                <StudentLogin student={student} />
                 {editMode ? (
                   <>
                     <Button variant="outlined" color="inherit" onClick={handleToggleEdit}>

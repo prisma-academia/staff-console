@@ -2,6 +2,8 @@ export const PERMISSION_CATEGORIES = [
   {
     label: 'Student Management',
     permissions: [
+      { id: 'login_as_student', label: 'Login as Student' },
+      { id: 'view_student_login_history', label: 'View Student Login History' },
       { id: 'add_student', label: 'Add Student' },
       { id: 'edit_student', label: 'Edit Student' },
       { id: 'delete_student', label: 'Delete Student' },
