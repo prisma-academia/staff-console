@@ -514,9 +514,9 @@ const withQuery = (path, params = {}) => {
  */
 export const LmsApi = {
   webhookStatus: () => apiClient.get('lms/webhooks/status'),
-  enrollmentsFor: (id) => apiClient.get('lms/students/' + id + '/enrollments'),
-  addCourse: (id, courseId) => apiClient.post('lms/students/' + id + '/enrollments', { courseId }),
-  removeCourse: (id, enrollment) => apiClient.delete('lms/students/' + id + '/enrollments/' + enrollment),
+  enrollmentsFor: (id) => apiClient.get(`lms/students/${id}/enrollments`),
+  addCourse: (id, courseId) => apiClient.post(`lms/students/${id}/enrollments`, { courseId }),
+  removeCourse: (id, enrollment) => apiClient.delete(`lms/students/${id}/enrollments/${enrollment}`),
   status: () => apiClient.get('lms/status'),
   getConfig: () => apiClient.get('lms/config'),
   updateConfig: (data) => apiClient.put('lms/config', data),

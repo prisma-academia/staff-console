@@ -46,6 +46,8 @@ export default function LmsTab({ studentId }) {
       const rows = [];
       let cursor;
       do {
+        // Each page requires the cursor returned by its predecessor.
+        // eslint-disable-next-line no-await-in-loop
         const page = await LmsApi.courseList({ status: 'PUBLISHED', limit: 100, cursor });
         rows.push(...page.data);
         cursor = page.meta?.nextCursor;
@@ -105,7 +107,7 @@ export default function LmsTab({ studentId }) {
           options={(catalogue.data || []).filter(c => !enrolled.data?.some(row => row.courseId === c.id))}
           getOptionLabel={c => c.title}
           onChange={(_, c) => {
-            if (c && window.confirm('Enrol this student in ' + c.title + '?')) change.mutate({ courseId: c.id });
+            if (c && window.confirm( `Enrol this student in ${c.title}?`)) change.mutate({ courseId: c.id });
           }}
           renderInput={params => <TextField {...params} label="Search courses to enrol" />}
         />}
@@ -116,7 +118,7 @@ export default function LmsTab({ studentId }) {
               <Typography sx={{ flexGrow: 1 }}>{title} ({row.progressPercent}%) {row.automatic && ' ? Automatic'}</Typography>
               {canManage && <Button color="error" disabled={change.isPending} onClick={() => {
                 const warning = row.automatic ? ' The cohort will enrol this student again on sign-in.' : '';
-                if (window.confirm('Remove from ' + title + '? This permanently deletes course progress.' + warning)) change.mutate({ remove: row.id });
+                if (window.confirm(`Remove from ${title}? This permanently deletes course progress.${warning}`)) change.mutate({ remove: row.id });
               }}>Remove</Button>}
             </Stack>
           );

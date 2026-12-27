@@ -213,8 +213,8 @@ export default function LmsSettingsView() {
             <TextField type="password" autoComplete="new-password" label={c.webhookConfigured ? 'Replace signing secret' : 'Signing secret'}
               value={secret} placeholder={c.webhookConfigured ? '********' : 'whsec_...'} onChange={e => setSecret(e.target.value)} />
             <Alert severity={health.error || health.data?.failed ? 'warning' : 'info'}>
-              {health.error ? health.error.message : health.data?.last ? 'Last delivery (' + health.data.type + ') ' + new Date(health.data.last).toLocaleString() : 'No successful delivery recorded.'}
-              {health.data?.failed ? ' Failed deliveries awaiting retry: ' + health.data.failed : ''}
+              {health.error?.message || (health.data?.last ? `Last delivery (${health.data.type}) ${new Date(health.data.last).toLocaleString()}` : 'No successful delivery recorded.')}
+              {health.data?.failed ? ` Failed deliveries awaiting retry: ${health.data.failed}` : ''}
             </Alert>
           </Stack>
           {save.error && <Alert severity="error">{save.error.message}</Alert>}
