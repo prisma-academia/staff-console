@@ -1,4 +1,4 @@
-import { route, action, schools, domainFor, operation } from './policy.js';
+import { route, action, schools, domainFor, operation, expectedDenial } from './policy.js';
 
 const umami = 'https://umami.prismaforge.ng';
 let replayRevoked = false;
@@ -187,6 +187,7 @@ function observeApi(domain) {
       }
       throw error;
     }
+    if (expectedDenial(url.pathname, response.status)) return response;
     if (!response.ok) {
       outcome('failed');
       trackApiFailure(response.status, op, duration());

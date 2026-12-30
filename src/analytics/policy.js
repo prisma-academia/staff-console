@@ -54,6 +54,11 @@ export function operation(path) {
   return operations.find(([pattern]) => pattern.test(path.toLowerCase()))?.[1] || 'api';
 }
 
+// Signed-out visitors get 401 or 403 from the session check. That is not a failure.
+export function expectedDenial(path, status) {
+  return [401, 403].includes(status) && /\/session(?:\/current)?\/?$/.test(path);
+}
+
 export function safeFrame(frame, origin) {
   try {
     const url = new URL(frame.filename);
