@@ -13,6 +13,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import CircularProgress from '@mui/material/CircularProgress';
 
+import { trackEvent } from 'src/analytics';
 import { copyText, useLeaveGuard, useTransferSession } from 'src/lib/transfer-checkout/react';
 import {
   amountForCopy,
@@ -56,8 +57,12 @@ export default function BankTransferDialog({ storageKey, title, label, initialVi
   const { view } = snap;
   const paidOnce = useRef(false);
   useEffect(() => {
+    if (state === 'failed') trackEvent('payment_failed');
+  }, [state]);
+  useEffect(() => {
     if (state === 'paid' && !paidOnce.current) {
       paidOnce.current = true;
+      trackEvent('payment_success');
       if (onPaid) onPaid();
     }
   }, [state, onPaid]);

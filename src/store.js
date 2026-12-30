@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { resetAnalyticsSession } from './analytics';
 import config from './config';
 
 export const useAuthStore = create(
@@ -21,7 +22,10 @@ export const useAuthStore = create(
           permissions,
         });
       },
-      logOut: () => set({ user: null, token: null, refreshToken: null, permissions: [] }),
+      logOut: () => {
+        resetAnalyticsSession();
+        set({ user: null, token: null, refreshToken: null, permissions: [] });
+      },
       setToken: (token) => set({ token }),
     }),
     {

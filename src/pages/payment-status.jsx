@@ -12,6 +12,7 @@ import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
 
+import { trackEvent } from 'src/analytics';
 import config from 'src/config';
 import { paymentApi } from 'src/api';
 
@@ -63,6 +64,11 @@ export default function PaymentStatusPage() {
       cancelled = true;
     };
   }, [reference, queryClient]);
+
+  useEffect(() => {
+    if (verified && isSuccess) trackEvent('payment_success');
+    if (isFailed) trackEvent('payment_failed');
+  }, [verified, isSuccess, isFailed]);
 
   const handleBack = () => {
     navigate('/payment');

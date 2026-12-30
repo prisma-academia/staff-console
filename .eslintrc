@@ -1,5 +1,6 @@
 {
   "root": true,
+  "overrides": [{ "files": ["src/analytics/**/*.{js,jsx}"], "rules": { "import/extensions": ["error", "ignorePackages", { "js": "always" }] } }],
   "env": {
     "browser": true,
     "es2021": true

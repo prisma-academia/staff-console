@@ -82,6 +82,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_APP_LOGO_PATH': JSON.stringify(env.VITE_APP_LOGO_PATH ?? ''),
       'import.meta.env.VITE_FAVICON_PATH': JSON.stringify(env.VITE_FAVICON_PATH ?? ''),
     },
+    build: { sourcemap: process.env.PRIVATE_SOURCEMAPS === 'true' ? 'hidden' : false },
     plugins: [
       htmlEnvPlugin(),
       react(),
